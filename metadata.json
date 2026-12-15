@@ -1,0 +1,6 @@
+{
+  "name": "Alfurqan Academy",
+  "description": "Live 1-on-1 online Quran reading with Tajweed, Hifz, Understand Quran, Islamic Studies, Arabic Grammar, Spoken Arabic, recorded video courses, and ebooks starting at $35/month for students across USA, UK, Canada, Australia, Singapore, and worldwide.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

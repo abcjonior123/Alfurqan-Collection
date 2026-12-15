@@ -1,0 +1,76 @@
+name: Deploy to Oracle Cloud VPS
+
+# ==============================================================================
+# ONE-TIME GITHUB SECRETS SETUP (GitHub Repo -> Settings -> Secrets -> Actions)
+# ------------------------------------------------------------------------------
+# Add these Repository Secrets so GitHub can automatically update your Oracle VPS
+# whenever you push code from AI Studio:
+#   1. VPS_HOST     -> Your Oracle VPS Public IPv4 (e.g. 129.154.xx.xx)
+#   2. VPS_USER     -> ubuntu  (default for Ubuntu on Oracle Cloud)
+#   3. VPS_SSH_KEY  -> Full private SSH key text (starts with -----BEGIN ...-----)
+#   4. VPS_PORT     -> 22 (optional, defaults to 22)
+#   5. VPS_APP_DIR  -> /var/www/alfurqan-app (optional, defaults to /var/www/alfurqan-app)
+#
+# NOTE: Your .env file and /var/www/alfurqan-data (students, fees, uploads,
+# live blogs) live outside Git tracking and are NEVER overwritten by deploys.
+# ==============================================================================
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required SSH secrets
+        run: |
+          if [ -z "${{ secrets.VPS_HOST }}" ] || [ -z "${{ secrets.VPS_USER }}" ] || [ -z "${{ secrets.VPS_SSH_KEY }}" ]; then
+            echo "Missing VPS_HOST, VPS_USER, or VPS_SSH_KEY in GitHub Repository Secrets."
+            exit 1
+          fi
+
+      - name: Deploy latest build to Oracle Cloud VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR || '/var/www/alfurqan-app' }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/oracle_vps_key
+          chmod 600 ~/.ssh/oracle_vps_key
+
+          ssh -i ~/.ssh/oracle_vps_key \
+              -p "$VPS_PORT" \
+              -o StrictHostKeyChecking=accept-new \
+              "$VPS_USER@$VPS_HOST" \
+              "VPS_APP_DIR='$VPS_APP_DIR' bash -s" <<'EOF'
+            set -euo pipefail
+            APP_DIR="${VPS_APP_DIR:-/var/www/alfurqan-app}"
+            cd "$APP_DIR"
+
+            echo ">> Pulling latest code from origin/main..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo ">> Installing dependencies..."
+            npm install --no-audit --no-fund
+
+            echo ">> Building production frontend bundle..."
+            npm run build
+
+            echo ">> Restarting application server with PM2..."
+            if pm2 describe alfurqan-academy >/dev/null 2>&1; then
+              pm2 restart alfurqan-academy --update-env
+            else
+              pm2 start server.ts --name "alfurqan-academy" --interpreter ./node_modules/.bin/tsx
+            fi
+            pm2 save
+
+            echo ">> Deployment finished successfully!"
+          EOF

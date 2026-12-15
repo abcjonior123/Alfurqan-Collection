@@ -1,0 +1,209 @@
+@import "tailwindcss";
+
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.985 0.008 85);
+  --foreground: oklch(0.2 0.03 165);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.03 165);
+  --primary: oklch(0.3 0.06 165);
+  --primary-deep: oklch(0.24 0.055 165);
+  --primary-tint: oklch(0.955 0.022 165);
+  --primary-foreground: oklch(0.98 0.01 85);
+  --secondary: oklch(0.95 0.015 85);
+  --secondary-foreground: oklch(0.2 0.03 165);
+  --muted: oklch(0.95 0.015 85);
+  --muted-foreground: oklch(0.45 0.02 165);
+  --border: oklch(0.9 0.015 85);
+  --input: oklch(0.88 0.015 85);
+  --ring: oklch(0.3 0.06 165);
+  --gold: oklch(0.8 0.12 80);
+  --gold-foreground: oklch(0.22 0.04 165);
+  --gold-deep: oklch(0.58 0.11 78);
+  --gold-heading: #B88322;
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Authentic Naskh typography for Spoken Arabic, vocabulary, lessons, and modern textbook clarity */
+.font-naskh {
+  font-family: 'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 1.85;
+  font-feature-settings: "liga" 1, "calt" 1, "kern" 1;
+}
+
+/* Classical & Naskh Script typography for Quranic and Arabic text */
+.font-uthmani {
+  font-family: 'Noto Naskh Arabic', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Traditional Arabic', serif;
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 1.95;
+  font-feature-settings: "liga" 1, "calt" 1, "kern" 1;
+}
+
+/* Subtle dot pattern matching master stylesheet */
+.islamic-lattice-bg {
+  background-image:
+    radial-gradient(circle at 25% 25%, color-mix(in oklab, var(--primary) 7%, transparent) 1.5px, transparent 1.5px),
+    radial-gradient(circle at 75% 75%, color-mix(in oklab, var(--primary) 7%, transparent) 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+}
+
+.shadow-elegant {
+  box-shadow: 0 20px 50px -24px color-mix(in oklab, var(--primary) 28%, transparent);
+}
+
+.shadow-gold {
+  box-shadow: 0 12px 30px -10px color-mix(in oklab, var(--gold) 45%, transparent);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Golden visible scrollbar for horizontal course & learning-app sliders & portal slidebars */
+.gold-scrollbar {
+  scrollbar-color: #C28E2B #F5E7BC;
+  scrollbar-width: auto;
+}
+
+.gold-scrollbar::-webkit-scrollbar {
+  width: 9px;
+  height: 11px;
+}
+
+.gold-scrollbar::-webkit-scrollbar-track {
+  background: #F5E7BC;
+  border-radius: 9999px;
+}
+
+.gold-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, #C28E2B, #A9771C);
+  border-radius: 9999px;
+  border: 2px solid #F5E7BC;
+}
+
+.gold-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #8C6218;
+}
+
+/* Hide native scrollbar on inner table wrapper when paired with StickyHorizontalScroll */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@keyframes slideNudgeX {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+.slide-cue-nudge {
+  animation: slideNudgeX 1.6s ease-in-out infinite;
+}
+
+@keyframes carouselPeekNudge {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-14px);
+  }
+  55% {
+    transform: translateX(0);
+  }
+  75% {
+    transform: translateX(-6px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.carousel-peek-nudge {
+  animation: carouselPeekNudge 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.5s 1 both;
+}
+
+@keyframes marqueeSlowScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-slow-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeSlowScroll 46s linear infinite;
+}
+
+.marquee-slow-container:hover .marquee-slow-track,
+.marquee-slow-container:active .marquee-slow-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-cue-nudge,
+  .carousel-peek-nudge,
+  .marquee-slow-track {
+    animation: none;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .print-document-root,
+  .print-document-root * {
+    visibility: visible !important;
+  }
+  .print-document-root {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 16px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+
