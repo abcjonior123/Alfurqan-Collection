@@ -4193,8 +4193,8 @@ export default function VirtualClassroomStudio({
 
         {/* Join Modal */}
         {showJoinModal && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-md rounded-2xl bg-[#0C2A22] border border-[#C28E2B]/40 text-white p-6 space-y-4 shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center p-3 sm:p-4 overflow-y-auto">
+            <div className="w-full max-w-md my-auto rounded-2xl bg-[#0C2A22] border border-[#C28E2B]/40 text-white p-5 sm:p-6 space-y-4 shadow-2xl">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-[#F5D68E]">Join Classroom</h3>
                 <button
@@ -4245,8 +4245,8 @@ export default function VirtualClassroomStudio({
 
         {/* Create & Share New Meeting Link Modal (Admin / Coordinator / Manager Only) */}
         {showCreateMeetingModal && canCreateMeetings && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-md rounded-2xl bg-[#0C2A22] border border-[#C28E2B]/40 text-white p-6 space-y-4 shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center p-3 sm:p-4 overflow-y-auto">
+            <div className="w-full max-w-md my-auto rounded-2xl bg-[#0C2A22] border border-[#C28E2B]/40 text-white p-5 sm:p-6 space-y-4 shadow-2xl">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5D68E]">
@@ -6001,8 +6001,8 @@ export default function VirtualClassroomStudio({
       )}
 
       {confirmLeaveModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-[#0C2A22] border border-[#C28E2B]/50 p-5 space-y-4 text-white shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-sm my-auto rounded-2xl bg-[#0C2A22] border border-[#C28E2B]/50 p-5 space-y-4 text-white shadow-2xl">
             <h3 className="text-base font-bold text-[#F5D68E]">Leave Classroom?</h3>
             <p className="text-xs text-emerald-100/85">
               Are you sure you want to leave {roomMeta?.title || 'this live session'}?

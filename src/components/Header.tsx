@@ -100,7 +100,7 @@ export default function Header({
         {/* Zone 2: Clean Single-Line Navigation Links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-4 xl:gap-5 text-sm font-medium text-[var(--muted-foreground)]"
+          className="hidden xl:flex items-center gap-4 2xl:gap-5 text-sm font-medium text-[var(--muted-foreground)]"
         >
           {navItems.map((item) => {
             const isActive =
@@ -154,7 +154,7 @@ export default function Header({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="xl:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           >
@@ -163,10 +163,10 @@ export default function Header({
         </div>
       </div>
 
-      {/* Mobile Dropdown Navigation */}
+      {/* Mobile & Tablet Dropdown Navigation */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-[var(--border)] bg-[var(--background)] px-4 py-4 space-y-2">
-          <nav aria-label="Mobile navigation" className="grid grid-cols-2 gap-1.5">
+        <div className="xl:hidden border-t border-[var(--border)] bg-[var(--background)] px-4 py-4 space-y-2 max-h-[calc(100dvh-4.5rem)] overflow-y-auto gold-scrollbar">
+          <nav aria-label="Mobile navigation" className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {navItems.map((item) => (
               <button
                 key={item.key}

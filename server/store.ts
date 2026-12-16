@@ -1145,6 +1145,29 @@ export interface ComingSoonSubscriber {
   createdAt: string;
 }
 
+export interface PushSubscriptionRecord {
+  id: string;
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  userId: string;
+  role: 'admin' | PortalRole;
+  userName: string;
+  deviceLabel?: string;
+  userAgent?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VapidKeyPairConfig {
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+  createdAt: string;
+}
+
 export interface SyncedSeedRegistry {
   blogCategories: string[];
   blogArticles: string[];
@@ -1233,6 +1256,9 @@ export interface AcademyDatabase {
   translationTraining?: TranslationAiTrainingConfig;
   featuredTeachers: FeaturedTeacherProfile[];
   featuredTeacherLeads: FeaturedTeacherTrialBooking[];
+  pushSubscriptions?: PushSubscriptionRecord[];
+  vapidKeys?: VapidKeyPairConfig;
+  sentPushReminderKeys?: Record<string, string>;
   syncedSeedRegistry?: SyncedSeedRegistry;
 }
 
@@ -1329,6 +1355,8 @@ function buildSeedDatabase(): AcademyDatabase {
     translationTraining: createDefaultTranslationAiTrainingConfig(),
     featuredTeachers: structuredClone(SEED_FEATURED_TEACHERS),
     featuredTeacherLeads: [],
+    pushSubscriptions: [],
+    sentPushReminderKeys: {},
     syncedSeedRegistry: {
       blogCategories: DEFAULT_BLOG_CATEGORIES.map((c) => c.id),
       blogArticles: BLOG_ARTICLES.map((b) => b.id),
@@ -1579,6 +1607,17 @@ export function readDatabase(): AcademyDatabase {
       featuredTeacherLeads: Array.isArray(parsed.featuredTeacherLeads)
         ? parsed.featuredTeacherLeads
         : [],
+      pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [],
+      vapidKeys:
+        parsed.vapidKeys &&
+        typeof parsed.vapidKeys.publicKey === 'string' &&
+        typeof parsed.vapidKeys.privateKey === 'string'
+          ? parsed.vapidKeys
+          : undefined,
+      sentPushReminderKeys:
+        parsed.sentPushReminderKeys && typeof parsed.sentPushReminderKeys === 'object'
+          ? parsed.sentPushReminderKeys
+          : {},
       syncedSeedRegistry: {
         blogCategories: Array.isArray(parsed.syncedSeedRegistry?.blogCategories)
           ? [...parsed.syncedSeedRegistry.blogCategories]

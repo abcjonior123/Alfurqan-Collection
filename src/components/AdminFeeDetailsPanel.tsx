@@ -698,12 +698,12 @@ export default function AdminFeeDetailsPanel({
       {/* Reminder Composer Modal */}
       {reminderModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label="Send Professional Fee Reminder"
         >
-          <div className="w-full max-w-xl rounded-2xl bg-white border border-[var(--border)] shadow-2xl overflow-hidden">
+          <div className="w-full max-w-xl my-auto rounded-2xl bg-white border border-[var(--border)] shadow-2xl overflow-hidden">
             <div className="bg-[var(--primary)] text-white px-6 py-4 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-[#F5D68E]">
@@ -880,12 +880,12 @@ export default function AdminFeeDetailsPanel({
       {/* Mark Paid / Update Fee Modal */}
       {markPaidModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label="Update Student Monthly Fee Record"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[var(--border)] shadow-2xl overflow-hidden">
+          <div className="w-full max-w-md my-auto rounded-2xl bg-white border border-[var(--border)] shadow-2xl overflow-hidden">
             <div className="bg-[var(--primary)] text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold text-[#F5D68E]">
@@ -1024,7 +1024,7 @@ export default function AdminFeeDetailsPanel({
       )}
 
       {/* Header & Top Action Toolbar */}
-      <div className="rounded-2xl border border-[var(--border)] bg-white p-6 space-y-5">
+      <div className="rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
           <div>
             <p className="text-xs font-semibold text-[#8C6218]">
@@ -1153,8 +1153,8 @@ export default function AdminFeeDetailsPanel({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            <div className="relative flex-1 sm:flex-none">
               <Search
                 className="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2"
                 aria-hidden="true"
@@ -1164,7 +1164,7 @@ export default function AdminFeeDetailsPanel({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search student, parent, plan..."
-                className="pl-8 pr-3 py-2 text-xs rounded-xl border border-[var(--input)] bg-[var(--background)] sm:w-56"
+                className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-[var(--input)] bg-[var(--background)] sm:w-56"
               />
             </div>
 
@@ -1490,7 +1490,7 @@ export default function AdminFeeDetailsPanel({
             <table className="w-full min-w-[1040px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-[var(--border)] text-[11px] font-bold text-[var(--muted-foreground)]">
-                  <th className="py-2.5 px-3 min-w-[170px] sticky left-0 bg-white">Student</th>
+                  <th className="py-2.5 px-2.5 sm:px-3 min-w-[125px] sm:min-w-[175px] sticky left-0 z-10 bg-white border-r border-[var(--border)]">Student</th>
                   {matrixMonths.map((mk) => (
                     <th key={mk} className="py-2.5 px-2 text-center tabular-nums whitespace-nowrap">
                       {formatShortMonthLabel(mk)}
@@ -1501,7 +1501,7 @@ export default function AdminFeeDetailsPanel({
               <tbody className="divide-y divide-[var(--border)] text-xs">
                 {paginatedMatrixStudents.map((st) => (
                     <tr key={st.id} className="hover:bg-[var(--background)]/50">
-                      <td className="py-2.5 px-3 font-semibold text-[var(--foreground)] sticky left-0 bg-white border-r border-[var(--border)]">
+                      <td className="py-2.5 px-2.5 sm:px-3 font-semibold text-[var(--foreground)] sticky left-0 z-10 bg-white border-r border-[var(--border)] max-w-[135px] sm:max-w-[185px] break-words">
                         {st.fullName}
                       </td>
                       {matrixMonths.map((mk) => {

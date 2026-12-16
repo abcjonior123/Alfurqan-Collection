@@ -1,5 +1,16 @@
 import type { CustomSitePage } from '../server/store';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Component,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ErrorInfo,
+  type ReactNode,
+} from 'react';
 import type {
   IntegrationSettings,
   TuitionSettings,
@@ -16,51 +27,183 @@ import {
   FloatingScrollTopButton,
   SmartBackBar,
 } from './components/SmartNavigationControls';
-const AboutPage = lazy(() =>
-  import('./components/StaticPages').then((m) => ({ default: m.AboutPage }))
-);
-const ContactPage = lazy(() =>
-  import('./components/StaticPages').then((m) => ({ default: m.ContactPage }))
-);
-const CookiePolicyPage = lazy(() =>
-  import('./components/StaticPages').then((m) => ({ default: m.CookiePolicyPage }))
-);
-const DisclaimerPage = lazy(() =>
-  import('./components/StaticPages').then((m) => ({ default: m.DisclaimerPage }))
-);
-const PrivacyPolicyPage = lazy(() =>
-  import('./components/StaticPages').then((m) => ({ default: m.PrivacyPolicyPage }))
-);
-const TermsPage = lazy(() =>
-  import('./components/StaticPages').then((m) => ({ default: m.TermsPage }))
-);
 import TestimonialsAndFaqSection from './components/TestimonialsAndFaqSection';
 import TuitionSection from './components/TuitionSection';
 import TutorsAndTrustSection from './components/TutorsAndTrustSection';
 import FeaturedTeachersSection from './components/FeaturedTeachersSection';
 
 import PWAInstallPrompt from './components/PWAInstallPrompt';
+import { usePWAInstall } from './hooks/usePWAInstall';
 
-const AdminPortalPage = lazy(() => import('./components/AdminPortalPage'));
-const BlogPage = lazy(() => import('./components/BlogPage'));
-const CourseDetailPage = lazy(() => import('./components/CourseDetailPage'));
-const EbooksPage = lazy(() => import('./components/EbooksPage'));
-const FreeTrialBookingSection = lazy(
-  () => import('./components/FreeTrialBookingSection')
+function isDynamicImportError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return (
+    /Failed to fetch dynamically imported module/i.test(msg) ||
+    /Importing a module script failed/i.test(msg) ||
+    /error loading dynamically imported module/i.test(msg) ||
+    /Loading chunk .* failed/i.test(msg) ||
+    /ChunkLoadError/i.test(msg)
+  );
+}
+
+function lazyWithRetry<T extends ComponentType<any>>(
+  importer: () => Promise<{ default: T }>,
+  chunkKey: string
+) {
+  return lazy(async () => {
+    const delays = [300, 750];
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+      try {
+        const mod = await importer();
+        if (typeof window !== 'undefined') {
+          try {
+            window.sessionStorage.removeItem(`afq_lazy_reload_${chunkKey}`);
+          } catch {
+            // Ignore storage restrictions
+          }
+        }
+        return mod;
+      } catch (err) {
+        lastError = err;
+        if (!isDynamicImportError(err) || attempt === delays.length) {
+          break;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, delays[attempt]));
+      }
+    }
+
+    if (typeof window !== 'undefined' && isDynamicImportError(lastError)) {
+      try {
+        const storageKey = `afq_lazy_reload_${chunkKey}`;
+        const prevTs = Number(window.sessionStorage.getItem(storageKey) || '0');
+        const now = Date.now();
+        if (!prevTs || now - prevTs > 15_000) {
+          window.sessionStorage.setItem(storageKey, String(now));
+          window.location.reload();
+          return new Promise<{ default: T }>(() => {});
+        }
+      } catch {
+        // Ignore storage restrictions and fall through to ErrorBoundary
+      }
+    }
+
+    throw lastError;
+  });
+}
+
+class RouteErrorBoundary extends Component<
+  { children: ReactNode; onReturnHome: () => void },
+  { hasError: boolean; errorMessage: string }
+> {
+  constructor(props: { children: ReactNode; onReturnHome: () => void }) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'Unable to load this page module.',
+    };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Handled cleanly via fallback recovery card
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <section className="max-w-2xl mx-auto px-4 sm:px-6 py-16">
+          <div className="bg-white rounded-3xl border border-[#C28E2B]/40 p-6 sm:p-10 text-center space-y-4 shadow-sm">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#0F241E]">
+              Page Update Needed
+            </h2>
+            <p className="text-sm text-[#4A6B62] leading-relaxed">
+              This section was updated while your session was open or experienced a temporary connection drop. Reload to fetch the latest version.
+            </p>
+            <div className="pt-2 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-deep)] text-white text-sm font-semibold cursor-pointer"
+              >
+                Reload Page
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({ hasError: false, errorMessage: '' });
+                  this.props.onReturnHome();
+                }}
+                className="px-5 py-2.5 rounded-xl border border-[#C28E2B] text-[#0F241E] hover:bg-[#FAF7F2] text-sm font-semibold cursor-pointer"
+              >
+                Return to Homepage
+              </button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const AboutPage = lazyWithRetry(
+  () => import('./components/StaticPages').then((m) => ({ default: m.AboutPage })),
+  'about'
 );
-const InstructorProfilePage = lazy(
-  () => import('./components/InstructorProfilePage')
+const ContactPage = lazyWithRetry(
+  () => import('./components/StaticPages').then((m) => ({ default: m.ContactPage })),
+  'contact'
 );
-const InteractiveCoursesPage = lazy(
-  () => import('./components/InteractiveCoursesPage')
+const CookiePolicyPage = lazyWithRetry(
+  () => import('./components/StaticPages').then((m) => ({ default: m.CookiePolicyPage })),
+  'cookies'
 );
-const LiveCoursesPage = lazy(() => import('./components/LiveCoursesPage'));
-const PortalPage = lazy(() => import('./components/PortalPage'));
-const SelfPacedCoursesPage = lazy(() => import('./components/SelfPacedCoursesPage'));
-const StaffPortalPage = lazy(() => import('./components/StaffPortalPage'));
-const VideosPage = lazy(() => import('./components/VideosPage'));
-const VirtualClassroomStudio = lazy(() => import('./components/VirtualClassroomStudio'));
-const PublicInvoicePage = lazy(() => import('./components/PublicInvoicePage'));
+const DisclaimerPage = lazyWithRetry(
+  () => import('./components/StaticPages').then((m) => ({ default: m.DisclaimerPage })),
+  'disclaimer'
+);
+const PrivacyPolicyPage = lazyWithRetry(
+  () => import('./components/StaticPages').then((m) => ({ default: m.PrivacyPolicyPage })),
+  'privacy'
+);
+const TermsPage = lazyWithRetry(
+  () => import('./components/StaticPages').then((m) => ({ default: m.TermsPage })),
+  'terms'
+);
+
+const AdminPortalPage = lazyWithRetry(() => import('./components/AdminPortalPage'), 'admin');
+const BlogPage = lazyWithRetry(() => import('./components/BlogPage'), 'blog');
+const CourseDetailPage = lazyWithRetry(() => import('./components/CourseDetailPage'), 'course');
+const EbooksPage = lazyWithRetry(() => import('./components/EbooksPage'), 'ebooks');
+const FreeTrialBookingSection = lazyWithRetry(
+  () => import('./components/FreeTrialBookingSection'),
+  'book-trial'
+);
+const InstructorProfilePage = lazyWithRetry(
+  () => import('./components/InstructorProfilePage'),
+  'tutor'
+);
+const InteractiveCoursesPage = lazyWithRetry(
+  () => import('./components/InteractiveCoursesPage'),
+  'interactive'
+);
+const LiveCoursesPage = lazyWithRetry(() => import('./components/LiveCoursesPage'), 'live-courses');
+const PortalPage = lazyWithRetry(() => import('./components/PortalPage'), 'portal');
+const SelfPacedCoursesPage = lazyWithRetry(
+  () => import('./components/SelfPacedCoursesPage'),
+  'self-paced'
+);
+const StaffPortalPage = lazyWithRetry(() => import('./components/StaffPortalPage'), 'staff');
+const VideosPage = lazyWithRetry(() => import('./components/VideosPage'), 'videos');
+const VirtualClassroomStudio = lazyWithRetry(
+  () => import('./components/VirtualClassroomStudio'),
+  'classroom'
+);
+const PublicInvoicePage = lazyWithRetry(() => import('./components/PublicInvoicePage'), 'invoice');
 import {
   COURSES,
   REGION_SCHEDULES,
@@ -300,6 +443,7 @@ function parseInitialRoute(): PageRoute {
 }
 
 export default function App() {
+  const { isInstalled: isStandaloneApp } = usePWAInstall();
   const [route, setRoute] = useState<PageRoute>(() => parseInitialRoute());
   const [selectedRegion, setSelectedRegion] = useState<RegionCode>('USA');
   const [currency, setCurrency] = useState<CurrencyCode>(() => {
@@ -506,13 +650,34 @@ export default function App() {
     const syncPreviewFlag = () => {
       setDevPreviewEnabled(readDevPreviewFlag());
     };
+    const onSwMessage = (ev: MessageEvent<{ type?: string; url?: string }>) => {
+      if (ev.data?.type !== 'AFQ_PUSH_NAVIGATE' || typeof ev.data.url !== 'string') return;
+      const rawUrl = ev.data.url;
+      const hashIdx = rawUrl.indexOf('#');
+      if (hashIdx >= 0) {
+        const hashPart = rawUrl.slice(hashIdx);
+        const parsed = parseHashRoute(hashPart);
+        if (parsed) {
+          try {
+            window.history.pushState({ route: parsed, scrollY: 0 }, '', hashPart);
+          } catch {
+            window.location.hash = hashPart;
+          }
+          setRoute(parsed);
+          return;
+        }
+      }
+      window.location.href = rawUrl;
+    };
     window.addEventListener('hashchange', onHashChange);
     window.addEventListener('storage', syncPreviewFlag);
     window.addEventListener('alfurqan:preview-flag-changed', syncPreviewFlag);
+    navigator.serviceWorker?.addEventListener('message', onSwMessage);
     return () => {
       window.removeEventListener('hashchange', onHashChange);
       window.removeEventListener('storage', syncPreviewFlag);
       window.removeEventListener('alfurqan:preview-flag-changed', syncPreviewFlag);
+      navigator.serviceWorker?.removeEventListener('message', onSwMessage);
     };
   }, []);
 
@@ -953,7 +1118,8 @@ export default function App() {
 
   const hideGlobalChrome =
     isDistractionFreeApp ||
-    (isPortalRoute && (isPortalAuthenticated || Boolean(portalImpersonation)));
+    (isPortalRoute &&
+      (isPortalAuthenticated || Boolean(portalImpersonation) || isStandaloneApp));
 
   const hasAdminPreviewAccess = Boolean(adminToken) || devPreviewEnabled;
   const isRouteHiddenByAdmin = hiddenPages.includes(route.type);
@@ -984,7 +1150,11 @@ export default function App() {
         />
       )}
 
-      <main className="flex-1">
+      <main className="flex-1 min-w-0 w-full overflow-x-clip">
+        <RouteErrorBoundary
+          key={route.type}
+          onReturnHome={() => navigateTo({ type: 'home' }, 'top')}
+        >
         <Suspense
           fallback={
             <div className="min-h-[55vh] flex flex-col items-center justify-center gap-3 px-4 py-16 text-[#0D4D3B]">
@@ -1491,6 +1661,7 @@ export default function App() {
           </>
         )}
         </Suspense>
+        </RouteErrorBoundary>
       </main>
 
       {!hideGlobalChrome && (
@@ -1521,7 +1692,10 @@ export default function App() {
         </div>
       )}
 
-      <PWAInstallPrompt autoPromptForClassroom={route.type === 'classroom'} />
+      <PWAInstallPrompt
+        autoPromptForClassroom={route.type === 'classroom'}
+        portalMode={isPortalRoute && !isPortalAuthenticated}
+      />
 
       {/* Quiet GDPR / UK / US Cookie Consent Notice */}
       {cookieConsent === 'pending' &&

@@ -1,4 +1,7 @@
 import {
+  Bell,
+  BellOff,
+  BellRing,
   CheckCircle2,
   Download,
   Laptop,
@@ -12,37 +15,67 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { usePushNotifications } from '../hooks/usePushNotifications';
 
 interface PWAInstallPromptProps {
-  /** When true (e.g. launching a Virtual Classroom link), proactively offers install banner on first click */
+  /** When true (e.g. launching a Virtual Classroom link), proactively offers install banner */
   autoPromptForClassroom?: boolean;
-  /** Compact inline pill/card mode inside Virtual Classroom Lobby or Portal Header */
-  variant?: 'floating' | 'inline-card';
+  /** When true (e.g. visiting #portal / #coordinator / #admin), adapts floating copy to Portal App */
+  portalMode?: boolean;
+  /** 'floating' = bottom card; 'inline-card' = classroom header card; 'portal-banner' = portal workspace banner */
+  variant?: 'floating' | 'inline-card' | 'portal-banner';
   contextTitle?: string;
+  /** Required in 'portal-banner' variant to bind Web Push subscriptions to the authenticated portal user */
+  authToken?: string | null;
 }
 
-const DISMISS_STORAGE_KEY = 'afq_pwa_prompt_dismissed_v1';
+const DISMISS_STORAGE_KEY = 'afq_pwa_prompt_dismissed_v2';
+const PORTAL_BANNER_DISMISS_KEY = 'afq_portal_pwa_banner_hidden_v1';
 
 export default function PWAInstallPrompt({
   autoPromptForClassroom = false,
+  portalMode = false,
   variant = 'floating',
-  contextTitle = 'Alfurqan Live Classroom App',
+  contextTitle,
+  authToken,
 }: PWAInstallPromptProps) {
   const { canPromptNative, isInstalled, deviceTarget, isOnline, promptInstall } =
     usePWAInstall();
+  const {
+    isSupported: isPushSupported,
+    permission: pushPermission,
+    isSubscribed: isPushSubscribed,
+    isBusy: isPushBusy,
+    statusMessage: pushStatusMsg,
+    errorMessage: pushErrorMsg,
+    enablePushNotifications,
+    disablePushNotifications,
+    sendTestPushNotification,
+  } = usePushNotifications(variant === 'portal-banner' ? authToken : undefined);
+
   const [dismissed, setDismissed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return sessionStorage.getItem(DISMISS_STORAGE_KEY) === '1';
   });
+  const [portalInstallHidden, setPortalInstallHidden] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return sessionStorage.getItem(PORTAL_BANNER_DISMISS_KEY) === '1';
+  });
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
 
-  // Auto-open prompt banner when entering a classroom link on supported browsers if not yet dismissed
+  const resolvedTitle =
+    contextTitle ||
+    (portalMode
+      ? 'Al-Furqan Academy Portal'
+      : 'Alfurqan Live Classroom App');
+
+  // Auto-open floating prompt when entering classroom or portal on supported browsers if not dismissed
   useEffect(() => {
-    if (autoPromptForClassroom && !isInstalled && canPromptNative) {
+    if ((autoPromptForClassroom || portalMode) && !isInstalled && canPromptNative) {
       setDismissed(false);
     }
-  }, [autoPromptForClassroom, isInstalled, canPromptNative]);
+  }, [autoPromptForClassroom, portalMode, isInstalled, canPromptNative]);
 
   const handleInstallClick = async () => {
     const res = await promptInstall();
@@ -53,10 +86,17 @@ export default function PWAInstallPrompt({
     }
   };
 
-  const handleDismiss = () => {
+  const handleDismissFloating = () => {
     setDismissed(true);
     if (typeof window !== 'undefined') {
       sessionStorage.setItem(DISMISS_STORAGE_KEY, '1');
+    }
+  };
+
+  const handleDismissPortalBanner = () => {
+    setPortalInstallHidden(true);
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(PORTAL_BANNER_DISMISS_KEY, '1');
     }
   };
 
@@ -76,6 +116,165 @@ export default function PWAInstallPrompt({
           ? 'Tablet App'
           : 'Desktop App';
 
+  if (variant === 'portal-banner') {
+    const showInstallBlock = !isInstalled && !justInstalled && !portalInstallHidden;
+    const showPushBlock = isPushSupported && Boolean(authToken);
+
+    // Compact unified strip once both App & Push Alerts are active
+    if (!showInstallBlock && isPushSubscribed) {
+      return (
+        <div className="rounded-xl border border-[#C28E2B]/35 bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-[#0F241E]">
+            {isInstalled && (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#0D4D3B]">
+                <CheckCircle2 className="w-4 h-4 text-[#0D4D3B]" aria-hidden="true" />
+                <span>Standalone Portal App</span>
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0D4D3B]">
+              <BellRing className="w-4 h-4 text-[#C28E2B]" aria-hidden="true" />
+              <span>Native Class &amp; Portal Push Alerts Active</span>
+            </span>
+            {pushStatusMsg && (
+              <span className="text-[#4A6B62] font-medium">{pushStatusMsg}</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={isPushBusy}
+              onClick={() => void sendTestPushNotification()}
+              className="px-3 py-1.5 rounded-lg border border-[#C28E2B]/50 bg-[#FFF9E8] hover:bg-[#F5E7BC] text-[#08261E] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              Send Test Alert
+            </button>
+            <button
+              type="button"
+              disabled={isPushBusy}
+              onClick={() => void disablePushNotifications()}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-[#4A6B62] hover:bg-[#FAF7F2] font-medium cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Pause Alerts</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (!showInstallBlock && !showPushBlock) {
+      return null;
+    }
+
+    return (
+      <>
+        <section
+          aria-label="Portal app installation and push reminders"
+          className="rounded-2xl border border-[#C28E2B]/55 bg-gradient-to-r from-[#0B3B2E] via-[#0E4A3A] to-[#08261E] text-white p-4 sm:p-5 shadow-sm"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <img
+                src="/pwa-192x192.png"
+                alt="Al-Furqan Academy Portal Icon"
+                className="w-12 h-12 rounded-xl border border-[#F5D68E]/50 shrink-0 bg-white/10"
+              />
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm sm:text-base font-bold text-white leading-snug">
+                    {showInstallBlock
+                      ? 'Install Al-Furqan Academy Portal as an App'
+                      : 'Enable Automated Class & Portal Push Alerts'}
+                  </h2>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F5D68E] bg-white/10 border border-[#F5D68E]/30 px-2 py-0.5 rounded-md">
+                    <DeviceIcon className="w-3 h-3" aria-hidden="true" />
+                    <span>{deviceLabel}</span>
+                  </span>
+                </div>
+                <p className="text-xs text-emerald-100/90 leading-relaxed max-w-2xl">
+                  {showInstallBlock
+                    ? 'Open your portal full-screen from your home screen or desktop dock without browser tabs, and receive native notification bar reminders before every live class.'
+                    : 'Receive instant background notification bar alerts 1 hour before class, 30 minutes before with Join Class button, at exact class start, and live attendance check-ins.'}
+                </p>
+                {(pushStatusMsg || pushErrorMsg) && (
+                  <p
+                    className={`text-xs font-semibold pt-0.5 ${
+                      pushErrorMsg ? 'text-amber-200' : 'text-[#F5D68E]'
+                    }`}
+                  >
+                    {pushErrorMsg || pushStatusMsg}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {showInstallBlock && (
+                <button
+                  type="button"
+                  onClick={handleInstallClick}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F5D68E] hover:bg-[#E7C26E] text-[#08261E] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{canPromptNative ? 'Install Portal App' : 'Install as App'}</span>
+                </button>
+              )}
+
+              {showPushBlock && !isPushSubscribed && (
+                <button
+                  type="button"
+                  disabled={isPushBusy}
+                  onClick={() => void enablePushNotifications()}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-white hover:bg-[#FFF9E8] text-[#08261E] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  <Bell className="w-3.5 h-3.5 text-[#0D4D3B]" aria-hidden="true" />
+                  <span>
+                    {pushPermission === 'denied'
+                      ? 'Notifications Blocked (Check Settings)'
+                      : isPushBusy
+                        ? 'Enabling...'
+                        : 'Enable Class Push Alerts'}
+                  </span>
+                </button>
+              )}
+
+              {showPushBlock && isPushSubscribed && (
+                <button
+                  type="button"
+                  disabled={isPushBusy}
+                  onClick={() => void sendTestPushNotification()}
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#F5D68E]/60 bg-white/10 hover:bg-white/20 text-[#F5D68E] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Test Alert</span>
+                </button>
+              )}
+
+              {showInstallBlock && (
+                <button
+                  type="button"
+                  onClick={handleDismissPortalBanner}
+                  aria-label="Hide install prompt"
+                  className="p-2 rounded-xl text-emerald-100/75 hover:text-white hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {showGuideModal && (
+          <InstallGuideModal
+            deviceTarget={deviceTarget}
+            title="Install Al-Furqan Academy Portal"
+            onClose={() => setShowGuideModal(false)}
+          />
+        )}
+      </>
+    );
+  }
+
   if (variant === 'inline-card') {
     if (isInstalled) {
       return (
@@ -94,7 +293,7 @@ export default function PWAInstallPrompt({
             </div>
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-semibold text-white truncate">
-                Install {contextTitle} ({deviceLabel})
+                Install {resolvedTitle} ({deviceLabel})
               </p>
               <p className="text-[11px] text-slate-300 truncate">
                 Launch 1-click live classes directly from your home screen or desktop dock.
@@ -114,6 +313,7 @@ export default function PWAInstallPrompt({
         {showGuideModal && (
           <InstallGuideModal
             deviceTarget={deviceTarget}
+            title="Install Al-Furqan Academy App"
             onClose={() => setShowGuideModal(false)}
           />
         )}
@@ -122,21 +322,27 @@ export default function PWAInstallPrompt({
   }
 
   // Floating subtle install & offline indicator
+  const shouldShowFloating =
+    !isInstalled &&
+    !justInstalled &&
+    !dismissed &&
+    (autoPromptForClassroom || portalMode || canPromptNative);
+
   return (
     <>
       {!isOnline && (
         <div
           role="status"
-          className="fixed top-3 left-1/2 -translate-x-1/2 z-[120] px-4 py-2 rounded-full bg-amber-950/95 text-amber-100 border border-amber-400/40 shadow-lg flex items-center gap-2 text-xs font-semibold"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-[120] px-4 py-2 rounded-xl bg-amber-950/95 text-amber-100 border border-amber-400/40 shadow-lg flex items-center gap-2 text-xs font-semibold"
         >
           <WifiOff className="w-3.5 h-3.5 text-amber-300" />
           <span>Offline mode — Reconnecting automatically when online</span>
         </div>
       )}
 
-      {!isInstalled && !justInstalled && !dismissed && (autoPromptForClassroom || canPromptNative) && (
+      {shouldShowFloating && (
         <aside
-          aria-label="Install Classroom App"
+          aria-label="Install Al-Furqan Academy Portal App"
           className="fixed bottom-4 left-4 right-4 sm:left-4 sm:right-auto sm:max-w-sm z-[110] rounded-2xl bg-[#0B3B2E] text-white border border-[#C28E2B]/60 p-4 shadow-2xl"
         >
           <div className="flex items-start gap-3">
@@ -148,11 +354,13 @@ export default function PWAInstallPrompt({
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm font-bold text-white leading-snug">
-                  Install {deviceLabel}
+                  {portalMode
+                    ? 'Install Al-Furqan Academy Portal as an App'
+                    : `Install ${deviceLabel}`}
                 </p>
                 <button
                   type="button"
-                  onClick={handleDismiss}
+                  onClick={handleDismissFloating}
                   aria-label="Dismiss install banner"
                   className="p-1 rounded-lg text-emerald-200/80 hover:text-white hover:bg-white/10 cursor-pointer"
                 >
@@ -160,7 +368,9 @@ export default function PWAInstallPrompt({
                 </button>
               </div>
               <p className="text-xs text-emerald-100/90 mt-1 leading-relaxed">
-                Save Alfurqan Virtual Classroom on your {deviceTarget === 'desktop' ? 'laptop/PC' : 'device'} for instant 1-tap classes.
+                {portalMode
+                  ? 'Launch your academy portal full-screen on your phone or desktop and receive live class notifications.'
+                  : `Save Alfurqan Virtual Classroom on your ${deviceTarget === 'desktop' ? 'laptop/PC' : 'device'} for instant 1-tap classes.`}
               </p>
               <div className="mt-3 flex items-center gap-2">
                 <button
@@ -173,7 +383,7 @@ export default function PWAInstallPrompt({
                 </button>
                 <button
                   type="button"
-                  onClick={handleDismiss}
+                  onClick={handleDismissFloating}
                   className="px-3 py-2 rounded-xl text-xs font-medium text-emerald-100 hover:bg-white/10 whitespace-nowrap cursor-pointer"
                 >
                   Not now
@@ -187,6 +397,11 @@ export default function PWAInstallPrompt({
       {showGuideModal && (
         <InstallGuideModal
           deviceTarget={deviceTarget}
+          title={
+            portalMode
+              ? 'Install Al-Furqan Academy Portal'
+              : 'Install Alfurqan Classroom App'
+          }
           onClose={() => setShowGuideModal(false)}
         />
       )}
@@ -196,9 +411,11 @@ export default function PWAInstallPrompt({
 
 function InstallGuideModal({
   deviceTarget,
+  title = 'Install Alfurqan Classroom App',
   onClose,
 }: {
   deviceTarget: string;
+  title?: string;
   onClose: () => void;
 }) {
   return (
@@ -212,9 +429,7 @@ function InstallGuideModal({
               className="w-9 h-9 rounded-lg border border-white/15"
             />
             <div>
-              <h3 className="text-base font-bold text-white">
-                Install Alfurqan Classroom App
-              </h3>
+              <h3 className="text-base font-bold text-white">{title}</h3>
               <p className="text-xs text-slate-400">Works on Laptop, Tablet &amp; Phone</p>
             </div>
           </div>
@@ -253,7 +468,7 @@ function InstallGuideModal({
                 3
               </span>
               <span>
-                Tap <strong>Add</strong> — the app opens full-screen without browser bars.
+                Tap <strong>Add</strong> — the portal opens full-screen without browser bars.
               </span>
             </li>
           </ol>
@@ -273,7 +488,7 @@ function InstallGuideModal({
               </span>
               <span>
                 Select <strong>Install App</strong> or{' '}
-                <strong>Install Alfurqan Academy</strong>.
+                <strong>Install Al-Furqan Academy Portal</strong>.
               </span>
             </li>
             <li className="flex items-start gap-2.5">

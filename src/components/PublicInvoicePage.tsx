@@ -241,8 +241,13 @@ export default function PublicInvoicePage({ invoiceId, onBackHome }: PublicInvoi
     }
   };
 
-  const paypalMeUrl = paymentConfig.paypalMeHandle?.trim()
-    ? `https://paypal.me/${paymentConfig.paypalMeHandle.trim().replace(/^@/, '')}/${totalUsdEquiv}`
+  const rawPayPalMe = paymentConfig.paypalMeHandle?.trim() || '';
+  const cleanPayPalMe = rawPayPalMe
+    .replace(/^https?:\/\/(www\.)?paypal\.me\//i, '')
+    .replace(/^@+/, '')
+    .replace(/\/+$/, '');
+  const paypalMeUrl = cleanPayPalMe
+    ? `https://paypal.me/${cleanPayPalMe}/${totalUsdEquiv}`
     : paymentConfig.paypalBusinessEmail?.trim()
       ? `https://www.paypal.com/cgi-bin/webscr?cmd=_xclick&business=${encodeURIComponent(
           paymentConfig.paypalBusinessEmail.trim()
@@ -323,14 +328,14 @@ export default function PublicInvoicePage({ invoiceId, onBackHome }: PublicInvoi
             </div>
           </div>
 
-          <div className="p-6 sm:p-8 space-y-6">
+          <div className="p-4 sm:p-8 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <div className="rounded-2xl bg-[#FAF9F5] border border-[#E5EAE8] p-4 space-y-1">
+              <div className="rounded-2xl bg-[#FAF9F5] border border-[#E5EAE8] p-4 space-y-1 min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                   {invoice.billToSelf ? 'Bill To (Student Self-Pay)' : 'Bill To'}
                 </p>
-                <p className="text-base font-bold text-[#0F241E]">{invoice.recipientName}</p>
-                <p className="text-xs text-[#4A6B62]">{invoice.recipientEmail}</p>
+                <p className="text-base font-bold text-[#0F241E] break-words">{invoice.recipientName}</p>
+                <p className="text-xs text-[#4A6B62] break-all">{invoice.recipientEmail}</p>
                 <p className="text-xs font-bold text-[#0B3B2E] pt-1">
                   Student: {invoice.studentName}
                 </p>

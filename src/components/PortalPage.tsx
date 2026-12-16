@@ -15,15 +15,19 @@ import {
   Mail,
   MessageCircle,
   PlayCircle,
+  Send,
+  ShieldAlert,
   Sparkles,
   Users,
   Video,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { io } from 'socket.io-client';
 import type { StudentMeritProfile } from '../../server/academyModules';
 import type {
   CertificateRecord,
+  ClassSchedule,
   DirectMessageRecord,
   FeeMonthRecord,
   InvoiceRecord,
@@ -33,6 +37,7 @@ import type {
   PortalNotification,
   PortalRole,
   ProgressReportRecord,
+  PublicPortalUser,
   TeacherLeaveRequestRecord,
   TrialClassSession,
   VirtualMeetingRoom,
@@ -40,6 +45,7 @@ import type {
 import { ACADEMY_CONTACT, TUITION_PLANS } from '../data/academyData';
 import {
   ACADEMY_BRAND_NAME,
+  ACADEMY_ICON_URL,
   ACADEMY_LOGO_URL,
   type SelfPacedCourse,
 } from '../data/catalogData';
@@ -73,56 +79,19 @@ import PaginationBar from './PaginationBar';
 import PayPalCheckoutCard from './PayPalCheckoutCard';
 import PortalCatalogSection, { type PortalCatalogPayload } from './PortalCatalogSection';
 import PortalWorkspaceLayout, { type PortalMenuNode } from './PortalWorkspaceLayout';
+import PortalGreetingHeader from './PortalGreetingHeader';
+import PWAInstallPrompt from './PWAInstallPrompt';
 import { SearchableSelect } from './SearchableSelect';
-import { SmartBackBar } from './SmartNavigationControls';
 import StickyHorizontalScroll from './StickyHorizontalScroll';
 import TeacherWeeklyScheduleGrid from './TeacherWeeklyScheduleGrid';
 
-export type { PortalRole };
+export type { ClassSchedule, PortalRole, PublicPortalUser };
 export type AttendanceStatus = 'Present' | 'Late' | 'Absent' | 'Make-Up';
 export type TuitionBillingStatus =
   | 'Active · Paid'
   | 'Trial Active'
   | 'Payment Due'
   | 'Pending Verification';
-
-export interface PublicPortalUser {
-  id: string;
-  fullName: string;
-  email: string;
-  role: PortalRole;
-  phone?: string;
-  country?: string;
-  timezone?: string;
-  avatarUrl?: string;
-  isAdultStudent?: boolean;
-  courseTitle?: string;
-  tuitionStatus?: TuitionBillingStatus;
-  tuitionPlanName?: string;
-  customMonthlyFeeUsd?: number;
-  permanentMeetingCode?: string;
-  interactiveXp?: number;
-  appSubscriptionPlan?: string;
-  enrolledSelfPacedIds?: string[];
-  enrolledEbookIds?: string[];
-  completedLessonIds?: string[];
-  createdAt?: string;
-}
-
-export interface ClassSchedule {
-  id: string;
-  studentId: string;
-  studentName: string;
-  teacherId: string;
-  teacherName: string;
-  courseTitle: string;
-  daysOfWeek: string[];
-  timeSlot: string;
-  timezoneLabel: string;
-  meetingLink: string;
-  active?: boolean;
-  createdAt: string;
-}
 
 export interface HomeworkAttachmentItem {
   url: string;
@@ -246,7 +215,16 @@ interface PortalPageProps {
   paypalMeHandle?: string;
   paypalSandbox?: boolean;
   initialToken?: string;
-  impersonatedSession?: { token: string; role: PortalRole; fullName: string } | null;
+  persistedToken?: string | null;
+  onTokenChange?: (token: string | null) => void;
+  onAuthChange?: (loggedIn: boolean) => void;
+  onBookTrial?: () => void;
+  impersonatedSession?: {
+    token: string;
+    role: PortalRole;
+    fullName?: string;
+    userName?: string;
+  } | null;
   onReturnToAdmin?: () => void;
   onNavigate: (route: PageRoute, sectionId?: string) => void;
   onOpenSelfPacedCourse?: (courseId: string) => void;
@@ -336,7 +314,7 @@ function ClassroomLinkAction({
       onClick={() => {
         if (roomCodeMatch) {
           onNavigate({ type: 'classroom', roomCode: roomCodeMatch[1] });
-        } else {
+        } else if (resolved) {
           window.open(resolved, '_blank', 'noopener,noreferrer');
         }
       }}
@@ -361,15 +339,27 @@ export default function PortalPage({
   paypalMeHandle = '',
   paypalSandbox = true,
   initialToken = '',
+  persistedToken = null,
+  onTokenChange,
+  onAuthChange,
   impersonatedSession = null,
   onReturnToAdmin,
   onNavigate,
   onOpenSelfPacedCourse,
 }: PortalPageProps) {
+  const bootstrapToken = impersonatedSession?.token || persistedToken || initialToken || '';
   const [authMode, setAuthMode] = useState<'loading' | 'login' | 'dashboard'>(
-    initialToken ? 'dashboard' : 'login'
+    bootstrapToken ? 'dashboard' : 'login'
   );
-  const [token, setToken] = useState<string>(initialToken);
+  const [token, setTokenState] = useState<string>(bootstrapToken);
+  const setToken = useCallback(
+    (next: string) => {
+      setTokenState(next);
+      onTokenChange?.(next || null);
+      onAuthChange?.(Boolean(next));
+    },
+    [onTokenChange, onAuthChange]
+  );
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [selectedRoleTab, setSelectedRoleTab] = useState<PortalRole>('student');
@@ -491,11 +481,13 @@ export default function PortalPage({
   }, []);
 
   useEffect(() => {
-    if (initialToken) {
-      setToken(initialToken);
-      void fetchPortalMe(initialToken);
+    const activeToken = impersonatedSession?.token || persistedToken || initialToken;
+    if (activeToken) {
+      setTokenState(activeToken);
+      onAuthChange?.(true);
+      void fetchPortalMe(activeToken);
     }
-  }, [initialToken, fetchPortalMe]);
+  }, [impersonatedSession?.token, persistedToken, initialToken, fetchPortalMe, onAuthChange]);
 
   // Socket.io real-time alerts
   useEffect(() => {
@@ -889,180 +881,6 @@ export default function PortalPage({
     }
   };
 
-  // Build Portal Menu Nodes for PortalWorkspaceLayout
-  const portalNodes: PortalMenuNode[] = useMemo(() => {
-    if (!user) return [];
-
-    if (user.role === 'teacher') {
-      return [
-        { id: 'overview', label: 'Overview', icon: LayoutDashboard, selectKey: 'overview', onSelect: () => setTeacherTab('overview') },
-        {
-          id: 'attendance',
-          label: 'Auto Attendance & HW',
-          icon: ClipboardCheck,
-          selectKey: 'attendance',
-          badge: scheduledStudentsForDate.length || undefined,
-          onSelect: () => setTeacherTab('attendance'),
-        },
-        {
-          id: 'students',
-          label: 'Students & Merit',
-          icon: Users,
-          selectKey: 'students',
-          badge: assignedStudents.length || undefined,
-          onSelect: () => setTeacherTab('students'),
-        },
-        {
-          id: 'lessons',
-          label: 'Homework & Sabaq',
-          icon: BookOpen,
-          selectKey: 'lessons',
-          badge: lessonLogs.length || undefined,
-          onSelect: () => setTeacherTab('lessons'),
-        },
-        {
-          id: 'messages',
-          label: 'Messages & Leave',
-          icon: Mail,
-          selectKey: 'messages',
-          badge:
-            directMessages.length +
-              (portalData?.teacherLeaveRequests || []).filter((lr) => lr.status === 'Pending')
-                .length || undefined,
-          onSelect: () => setTeacherTab('messages'),
-        },
-        {
-          id: 'timetable',
-          label: 'Timetable & Links',
-          icon: Calendar,
-          selectKey: 'timetable',
-          badge: schedules.length || undefined,
-          onSelect: () => setTeacherTab('timetable'),
-        },
-        { id: 'salary', label: 'Salary (PKR)', icon: CreditCard, selectKey: 'salary', onSelect: () => setTeacherTab('salary') },
-      ];
-    }
-
-    if (user.role === 'student') {
-      const pendingHwCount = pendingHomeworkLogs.length;
-      return [
-        { id: 'overview', label: 'Overview', icon: LayoutDashboard, selectKey: 'overview', onSelect: () => setStudentTab('overview') },
-        {
-          id: 'homework',
-          label: 'Practice & Homework',
-          icon: BookOpen,
-          selectKey: 'homework',
-          badge: pendingHwCount > 0 ? pendingHwCount : undefined,
-          onSelect: () => setStudentTab('homework'),
-        },
-        {
-          id: 'timetable',
-          label: 'My Timetable',
-          icon: Calendar,
-          selectKey: 'timetable',
-          badge: schedules.length || undefined,
-          onSelect: () => setStudentTab('timetable'),
-        },
-        {
-          id: 'live-classes',
-          label: 'Live 1-on-1 Classes',
-          icon: Video,
-          selectKey: 'live-classes',
-          badge: schedules.length > 0 ? schedules.length : undefined,
-          onSelect: () => setStudentTab('live-classes'),
-        },
-        {
-          id: 'courses',
-          label: 'Recorded Courses',
-          icon: PlayCircle,
-          selectKey: 'courses',
-          badge: (user.enrolledSelfPacedIds || []).length || undefined,
-          onSelect: () => setStudentTab('courses'),
-        },
-        { id: 'learning-app', label: 'Learning App', icon: Sparkles, selectKey: 'learning-app', onSelect: () => setStudentTab('learning-app') },
-        {
-          id: 'ebooks',
-          label: 'Digital Ebooks',
-          icon: FileText,
-          selectKey: 'ebooks',
-          badge: (user.enrolledEbookIds || []).length || undefined,
-          onSelect: () => setStudentTab('ebooks'),
-        },
-        {
-          id: 'messages',
-          label: user.isAdultStudent ? 'Messages & Support' : 'Message Teacher',
-          icon: Mail,
-          selectKey: 'messages',
-          badge:
-            directMessages.length + (user.isAdultStudent ? openMessagesCount : 0) > 0
-              ? directMessages.length + (user.isAdultStudent ? openMessagesCount : 0)
-              : undefined,
-          onSelect: () => setStudentTab('messages'),
-        },
-        { id: 'progress', label: 'Progress & Reports PDF', icon: Award, selectKey: 'progress', onSelect: () => setStudentTab('progress') },
-        ...(user.isAdultStudent
-          ? [{ id: 'billing', label: 'Tuition & Invoices', icon: CreditCard, selectKey: 'billing', onSelect: () => setStudentTab('billing') }]
-          : []),
-      ];
-    }
-
-    // Parent Role
-    return [
-      { id: 'overview', label: 'Family Overview', icon: LayoutDashboard, selectKey: 'overview', badge: children.length || undefined, onSelect: () => setParentTab('overview') },
-      { id: 'timetable', label: 'Timetable & Attendance', icon: Calendar, selectKey: 'timetable', onSelect: () => setParentTab('timetable') },
-      { id: 'homework', label: 'Homework & Progress', icon: BookOpen, selectKey: 'homework', onSelect: () => setParentTab('homework') },
-      {
-        id: 'live-classes',
-        label: 'Live 1-on-1 Classes',
-        icon: Video,
-        selectKey: 'live-classes',
-        badge: schedules.length > 0 ? schedules.length : undefined,
-        onSelect: () => setParentTab('live-classes'),
-      },
-      {
-        id: 'courses',
-        label: 'Recorded Courses',
-        icon: PlayCircle,
-        selectKey: 'courses',
-        badge:
-          new Set([
-            ...(user.enrolledSelfPacedIds || []),
-            ...children.flatMap((c) => c.enrolledSelfPacedIds || []),
-          ]).size || undefined,
-        onSelect: () => setParentTab('courses'),
-      },
-      { id: 'learning-app', label: 'Learning App', icon: Sparkles, selectKey: 'learning-app', onSelect: () => setParentTab('learning-app') },
-      {
-        id: 'ebooks',
-        label: 'Digital Ebooks',
-        icon: FileText,
-        selectKey: 'ebooks',
-        badge:
-          new Set([
-            ...(user.enrolledEbookIds || []),
-            ...children.flatMap((c) => c.enrolledEbookIds || []),
-          ]).size || undefined,
-        onSelect: () => setParentTab('ebooks'),
-      },
-      {
-        id: 'messages',
-        label: 'Messages & Support',
-        icon: Mail,
-        selectKey: 'messages',
-        badge: openMessagesCount + directMessages.length > 0 ? openMessagesCount + directMessages.length : undefined,
-        onSelect: () => setParentTab('messages'),
-      },
-      { id: 'billing', label: 'Pay Fees & Receipts', icon: CreditCard, selectKey: 'billing', onSelect: () => setParentTab('billing') },
-    ];
-  }, [user, portalData, schedules, assignedStudents, lessonLogs, children, directMessages, openMessagesCount]);
-
-  const activeNavKey =
-    user?.role === 'teacher'
-      ? teacherTab
-      : user?.role === 'student'
-        ? studentTab
-        : parentTab;
-
   const scheduledStudentsForDate = useMemo(() => {
     const todayIso = getLocalTodayIso();
     const wk = getWeekdayFromIso(todayIso);
@@ -1076,6 +894,422 @@ export default function PortalPage({
   const openMessagesCount = useMemo(() => {
     return parentMessages.filter((pm) => pm.status !== 'Resolved').length;
   }, [parentMessages]);
+
+  // Build Portal Menu Nodes (with drill-down sub-menus + Back to Main Menu) for PortalWorkspaceLayout
+  const portalNodes: PortalMenuNode[] = useMemo(() => {
+    if (!user) return [];
+
+    if (user.role === 'teacher') {
+      const pendingLeaveAndMsgCount =
+        directMessages.length +
+        (portalData?.teacherLeaveRequests || []).filter((lr) => lr.status === 'Pending').length;
+      const classesAndScheduleBadge = scheduledStudentsForDate.length + schedules.length;
+      const studentsAndLessonsBadge = assignedStudents.length + lessonLogs.length;
+
+      return [
+        {
+          id: 'overview',
+          label: 'Overview',
+          icon: LayoutDashboard,
+          selectKey: 'overview',
+          onSelect: () => setTeacherTab('overview'),
+        },
+        {
+          id: 'classes-schedule',
+          label: 'Classes & Attendance',
+          icon: Calendar,
+          badge: classesAndScheduleBadge || undefined,
+          children: [
+            {
+              id: 'teacher-attendance',
+              label: 'Auto Attendance & HW',
+              icon: ClipboardCheck,
+              badge: scheduledStudentsForDate.length || undefined,
+              selectKey: 'attendance',
+              onSelect: () => setTeacherTab('attendance'),
+            },
+            {
+              id: 'teacher-timetable',
+              label: 'Timetable & Links',
+              icon: Calendar,
+              badge: schedules.length || undefined,
+              selectKey: 'timetable',
+              onSelect: () => setTeacherTab('timetable'),
+            },
+          ],
+        },
+        {
+          id: 'students-lessons',
+          label: 'Students & Lessons',
+          icon: GraduationCap,
+          badge: studentsAndLessonsBadge || undefined,
+          children: [
+            {
+              id: 'teacher-students',
+              label: 'Students & Merit',
+              icon: Users,
+              badge: assignedStudents.length || undefined,
+              selectKey: 'students',
+              onSelect: () => setTeacherTab('students'),
+            },
+            {
+              id: 'teacher-lessons',
+              label: 'Homework & Sabaq',
+              icon: BookOpen,
+              badge: lessonLogs.length || undefined,
+              selectKey: 'lessons',
+              onSelect: () => setTeacherTab('lessons'),
+            },
+          ],
+        },
+        {
+          id: 'messages-folder',
+          label: 'Messages & Leave',
+          icon: Mail,
+          badge: pendingLeaveAndMsgCount || undefined,
+          onSelect: () => {
+            setTeacherTab('messages');
+            setTeacherMsgMode('chat');
+          },
+          children: [
+            {
+              id: 'teacher-msg-chat',
+              label: 'Direct Chat',
+              icon: MessageCircle,
+              badge: directMessages.length || undefined,
+              selectKey: 'messages:chat',
+              onSelect: () => {
+                setTeacherTab('messages');
+                setTeacherMsgMode('chat');
+              },
+            },
+            {
+              id: 'teacher-msg-leave',
+              label: 'Leave & Substitute',
+              icon: Calendar,
+              badge:
+                (portalData?.teacherLeaveRequests || []).filter(
+                  (lr) => lr.status === 'Pending'
+                ).length || undefined,
+              selectKey: 'messages:leave',
+              onSelect: () => {
+                setTeacherTab('messages');
+                setTeacherMsgMode('leave');
+              },
+            },
+          ],
+        },
+        {
+          id: 'salary',
+          label: 'Salary (PKR)',
+          icon: CreditCard,
+          selectKey: 'salary',
+          onSelect: () => setTeacherTab('salary'),
+        },
+      ];
+    }
+
+    if (user.role === 'student') {
+      const pendingHwCount = pendingHomeworkLogs.length;
+      const enrolledRecordedCount = (user.enrolledSelfPacedIds || []).length;
+      const enrolledEbooksCount = (user.enrolledEbookIds || []).length;
+      const studyBadge = schedules.length + pendingHwCount;
+      const catalogBadge = enrolledRecordedCount + enrolledEbooksCount;
+
+      return [
+        {
+          id: 'overview',
+          label: 'Overview',
+          icon: LayoutDashboard,
+          selectKey: 'overview',
+          onSelect: () => setStudentTab('overview'),
+        },
+        {
+          id: 'study-hub',
+          label: 'Classes & Progress',
+          icon: Calendar,
+          badge: studyBadge || undefined,
+          children: [
+            {
+              id: 'student-timetable',
+              label: 'My Timetable',
+              icon: Calendar,
+              badge: schedules.length || undefined,
+              selectKey: 'timetable',
+              onSelect: () => setStudentTab('timetable'),
+            },
+            {
+              id: 'student-homework',
+              label: 'Practice & Homework',
+              icon: BookOpen,
+              badge: pendingHwCount > 0 ? pendingHwCount : undefined,
+              selectKey: 'homework',
+              onSelect: () => setStudentTab('homework'),
+            },
+            {
+              id: 'student-progress',
+              label: 'Progress & Reports PDF',
+              icon: Award,
+              selectKey: 'progress',
+              onSelect: () => setStudentTab('progress'),
+            },
+          ],
+        },
+        {
+          id: 'programs-catalog',
+          label: 'Programs & Store',
+          icon: PlayCircle,
+          badge: catalogBadge || undefined,
+          children: [
+            {
+              id: 'student-live-classes',
+              label: 'Live 1-on-1 Classes',
+              icon: Video,
+              badge: schedules.length > 0 ? schedules.length : undefined,
+              selectKey: 'live-classes',
+              onSelect: () => setStudentTab('live-classes'),
+            },
+            {
+              id: 'student-courses',
+              label: 'Recorded Courses',
+              icon: PlayCircle,
+              badge: enrolledRecordedCount || undefined,
+              selectKey: 'courses',
+              onSelect: () => setStudentTab('courses'),
+            },
+            {
+              id: 'student-learning-app',
+              label: 'Learning App',
+              icon: Sparkles,
+              selectKey: 'learning-app',
+              onSelect: () => setStudentTab('learning-app'),
+            },
+            {
+              id: 'student-ebooks',
+              label: 'Digital Ebooks',
+              icon: FileText,
+              badge: enrolledEbooksCount || undefined,
+              selectKey: 'ebooks',
+              onSelect: () => setStudentTab('ebooks'),
+            },
+          ],
+        },
+        user.isAdultStudent
+          ? {
+              id: 'messages-folder',
+              label: 'Messages & Support',
+              icon: Mail,
+              badge:
+                directMessages.length + openMessagesCount > 0
+                  ? directMessages.length + openMessagesCount
+                  : undefined,
+              onSelect: () => {
+                setStudentTab('messages');
+                setStudentMsgMode('teacher');
+              },
+              children: [
+                {
+                  id: 'student-msg-teacher',
+                  label: 'Message Teacher',
+                  icon: MessageCircle,
+                  badge: directMessages.length || undefined,
+                  selectKey: 'messages:teacher',
+                  onSelect: () => {
+                    setStudentTab('messages');
+                    setStudentMsgMode('teacher');
+                  },
+                },
+                {
+                  id: 'student-msg-coord',
+                  label: 'Coordinator Support',
+                  icon: Mail,
+                  badge: openMessagesCount || undefined,
+                  selectKey: 'messages:coordinator',
+                  onSelect: () => {
+                    setStudentTab('messages');
+                    setStudentMsgMode('coordinator');
+                  },
+                },
+              ],
+            }
+          : {
+              id: 'messages',
+              label: 'Message Teacher',
+              icon: Mail,
+              selectKey: 'messages',
+              badge: directMessages.length > 0 ? directMessages.length : undefined,
+              onSelect: () => setStudentTab('messages'),
+            },
+        ...(user.isAdultStudent
+          ? [
+              {
+                id: 'billing',
+                label: 'Tuition & Invoices',
+                icon: CreditCard,
+                selectKey: 'billing',
+                onSelect: () => setStudentTab('billing'),
+              },
+            ]
+          : []),
+      ];
+    }
+
+    // Parent Role
+    const familyRecordedCount = new Set([
+      ...(user.enrolledSelfPacedIds || []),
+      ...children.flatMap((c) => c.enrolledSelfPacedIds || []),
+    ]).size;
+    const familyEbooksCount = new Set([
+      ...(user.enrolledEbookIds || []),
+      ...children.flatMap((c) => c.enrolledEbookIds || []),
+    ]).size;
+    const familyCatalogBadge =
+      (schedules.length > 0 ? schedules.length : 0) + familyRecordedCount + familyEbooksCount;
+
+    return [
+      {
+        id: 'overview',
+        label: 'Family Overview',
+        icon: LayoutDashboard,
+        selectKey: 'overview',
+        badge: children.length || undefined,
+        onSelect: () => setParentTab('overview'),
+      },
+      {
+        id: 'schedule-progress',
+        label: 'Schedule & Homework',
+        icon: Calendar,
+        badge: schedules.length || undefined,
+        children: [
+          {
+            id: 'parent-timetable',
+            label: 'Timetable & Attendance',
+            icon: Calendar,
+            badge: schedules.length || undefined,
+            selectKey: 'timetable',
+            onSelect: () => setParentTab('timetable'),
+          },
+          {
+            id: 'parent-homework',
+            label: 'Homework & Progress',
+            icon: BookOpen,
+            selectKey: 'homework',
+            onSelect: () => setParentTab('homework'),
+          },
+        ],
+      },
+      {
+        id: 'programs-catalog',
+        label: 'Programs & Store',
+        icon: PlayCircle,
+        badge: familyCatalogBadge || undefined,
+        children: [
+          {
+            id: 'parent-live-classes',
+            label: 'Live 1-on-1 Classes',
+            icon: Video,
+            badge: schedules.length > 0 ? schedules.length : undefined,
+            selectKey: 'live-classes',
+            onSelect: () => setParentTab('live-classes'),
+          },
+          {
+            id: 'parent-courses',
+            label: 'Recorded Courses',
+            icon: PlayCircle,
+            badge: familyRecordedCount || undefined,
+            selectKey: 'courses',
+            onSelect: () => setParentTab('courses'),
+          },
+          {
+            id: 'parent-learning-app',
+            label: 'Learning App',
+            icon: Sparkles,
+            selectKey: 'learning-app',
+            onSelect: () => setParentTab('learning-app'),
+          },
+          {
+            id: 'parent-ebooks',
+            label: 'Digital Ebooks',
+            icon: FileText,
+            badge: familyEbooksCount || undefined,
+            selectKey: 'ebooks',
+            onSelect: () => setParentTab('ebooks'),
+          },
+        ],
+      },
+      {
+        id: 'messages-folder',
+        label: 'Messages & Support',
+        icon: Mail,
+        badge:
+          openMessagesCount + directMessages.length > 0
+            ? openMessagesCount + directMessages.length
+            : undefined,
+        onSelect: () => {
+          setParentTab('messages');
+          setParentMsgMode('teacher');
+        },
+        children: [
+          {
+            id: 'parent-msg-teacher',
+            label: 'Message Teacher',
+            icon: MessageCircle,
+            badge: directMessages.length || undefined,
+            selectKey: 'messages:teacher',
+            onSelect: () => {
+              setParentTab('messages');
+              setParentMsgMode('teacher');
+            },
+          },
+          {
+            id: 'parent-msg-coord',
+            label: 'Coordinator Support',
+            icon: Mail,
+            badge: openMessagesCount || undefined,
+            selectKey: 'messages:coordinator',
+            onSelect: () => {
+              setParentTab('messages');
+              setParentMsgMode('coordinator');
+            },
+          },
+        ],
+      },
+      {
+        id: 'billing',
+        label: 'Pay Fees & Receipts',
+        icon: CreditCard,
+        selectKey: 'billing',
+        onSelect: () => setParentTab('billing'),
+      },
+    ];
+  }, [
+    user,
+    portalData,
+    schedules,
+    scheduledStudentsForDate,
+    assignedStudents,
+    lessonLogs,
+    pendingHomeworkLogs,
+    children,
+    directMessages,
+    openMessagesCount,
+  ]);
+
+  const activeNavKey = (() => {
+    if (!user) return 'overview';
+    if (user.role === 'teacher') {
+      if (teacherTab === 'messages') return `messages:${teacherMsgMode}`;
+      return teacherTab;
+    }
+    if (user.role === 'student') {
+      if (studentTab === 'messages' && user.isAdultStudent) {
+        return `messages:${studentMsgMode}`;
+      }
+      return studentTab;
+    }
+    if (parentTab === 'messages') return `messages:${parentMsgMode}`;
+    return parentTab;
+  })();
 
   // RENDER LOGIN SCREEN IF NOT AUTHENTICATED
   if (authMode === 'login' || !token || !user) {
@@ -1224,22 +1458,8 @@ export default function PortalPage({
   );
 
   return (
-    <div className="bg-[var(--background)] min-h-[85vh] py-8 lg:py-10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <SmartBackBar
-          label={activeNavKey === 'overview' ? 'Back to Academy Home' : 'Back to Dashboard Overview'}
-          onBack={
-            activeNavKey === 'overview'
-              ? () => onNavigate({ type: 'home' }, 'top')
-              : () => {
-                  if (user.role === 'teacher') setTeacherTab('overview');
-                  else if (user.role === 'student') setStudentTab('overview');
-                  else setParentTab('overview');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
-          }
-        />
-
+    <div className="bg-[var(--background)] min-h-screen pt-0 pb-10 xl:pt-5 xl:pb-12 overflow-x-clip">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
         {impersonatedSession && impersonatedSession.token === token && onReturnToAdmin && (
           <div className="rounded-xl border border-[#C28E2B] bg-[#FFF5DF] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[#08261E]">
             <div className="flex items-center gap-2 font-semibold">
@@ -1259,72 +1479,6 @@ export default function PortalPage({
             </button>
           </div>
         )}
-
-        {/* Workspace Top Bar */}
-        <header className="rounded-2xl bg-[var(--primary)] text-white px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-[#C28E2B]/40">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <PortalUserAvatar fullName={user.fullName} avatarUrl={user.avatarUrl} />
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5D68E]">
-                Alfurqan Academy ·{' '}
-                {user.role === 'teacher'
-                  ? 'Teacher Portal'
-                  : user.role === 'parent'
-                    ? 'Parent Portal'
-                    : 'Student Portal'}
-              </p>
-              <h1 className="mt-0.5 text-xl sm:text-2xl font-bold text-white truncate">
-                Assalamu Alaikum, {user.fullName}
-              </h1>
-              <p className="mt-0.5 text-xs text-white/80">
-                {user.role === 'teacher' && (user.specialty || 'Quran & Tajweed Instructor')}
-                {user.role === 'student' &&
-                  `${user.courseTitle || '1-on-1 Quran Program'}${
-                    portalData?.assignedTeacher
-                      ? ` · Teacher: ${portalData.assignedTeacher.fullName}`
-                      : ''
-                  }`}
-                {user.role === 'parent' &&
-                  `${children.length} Linked Student${
-                    children.length === 1 ? '' : 's'
-                  } · Live Family Portal`}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <NotificationBellPanel
-              token={token}
-              initialNotifications={portalData?.notifications}
-              viewerId={user.id}
-              onSelectTab={(tab) => {
-                if (user.role === 'teacher') setTeacherTab(tab as TeacherNavTab);
-                else if (user.role === 'student') setStudentTab(tab as StudentNavTab);
-                else setParentTab(tab as ParentNavTab);
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fetchPortalMe(token)}
-              disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white border border-white/25 hover:bg-white/10 rounded-xl cursor-pointer whitespace-nowrap"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>Refresh</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#08261E] bg-[#F5D68E] hover:bg-[#E7C26E] rounded-xl cursor-pointer whitespace-nowrap"
-            >
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </header>
 
         {statusMessage && (
           <div className="rounded-xl border border-[var(--primary)]/30 bg-white px-4 py-3 flex items-center justify-between gap-4 text-xs sm:text-sm text-[var(--primary)] font-medium">
@@ -1375,13 +1529,91 @@ export default function PortalPage({
           </div>
         )}
 
-        {/* Portal Workspace Layout with Collapsible Sticky Desktop Sidebar + Sticky Mobile Burger Drawer */}
+        <PWAInstallPrompt
+          variant="portal-banner"
+          authToken={token}
+          contextTitle="Al-Furqan Academy Portal"
+        />
+
+        {/* Portal Workspace Layout with Collapsible Sticky Desktop Sidebar + Flush-Top Mobile/Tablet Burger Bar */}
         <PortalWorkspaceLayout
           title={portalLayoutTitle}
           nodes={portalNodes}
           activeKey={activeNavKey}
+          headerNotificationSlot={
+            <NotificationBellPanel
+              iconOnly
+              token={token}
+              initialNotifications={portalData?.notifications}
+              viewerId={user.id}
+              onSelectTab={(tab) => {
+                if (user.role === 'teacher') setTeacherTab(tab as TeacherNavTab);
+                else if (user.role === 'student') setStudentTab(tab as StudentNavTab);
+                else setParentTab(tab as ParentNavTab);
+              }}
+            />
+          }
+          renderSidebarNotification={(collapsed) => (
+            <NotificationBellPanel
+              iconOnly={collapsed}
+              fullWidth={!collapsed}
+              popoverPlacement="sidebar-flyout"
+              token={token}
+              initialNotifications={portalData?.notifications}
+              viewerId={user.id}
+              onSelectTab={(tab) => {
+                if (user.role === 'teacher') setTeacherTab(tab as TeacherNavTab);
+                else if (user.role === 'student') setStudentTab(tab as StudentNavTab);
+                else setParentTab(tab as ParentNavTab);
+              }}
+            />
+          )}
+          onRefresh={() => fetchPortalMe(token)}
+          isRefreshing={isRefreshing}
+          onViewWebsite={() => onNavigate({ type: 'home' }, 'top')}
+          onSignOut={handleSignOut}
           footerSlot={footerHelpSlot}
         >
+          <PortalGreetingHeader
+            fullName={user.fullName}
+            role={user.role}
+            roleLabel={
+              user.role === 'teacher'
+                ? 'Quran & Tajweed Faculty Instructor'
+                : user.role === 'student'
+                  ? user.isAdultStudent
+                    ? 'Adult Quran & Tajweed Student'
+                    : 'Enrolled Student'
+                  : 'Al-Furqan Parent & Guardian'
+            }
+            avatarUrl={user.avatarUrl}
+            secondaryInfo={
+              user.role === 'teacher'
+                ? `${assignedStudents.length} Students Assigned · ${scheduledStudentsForDate.length} Classes Today`
+                : user.role === 'student'
+                  ? `${user.courseTitle || 'Quran & Tajweed Program'} · ${schedules.length} Weekly Sessions`
+                  : `${children.length} Linked Children · ${schedules.length} Family Class Slots`
+            }
+            badgeText="Verified Account"
+            actionSlot={
+              user.role === 'student' && user.permanentMeetingCode ? (
+                <ClassroomLinkAction
+                  href={`#classroom/${user.permanentMeetingCode}`}
+                  label="Enter Live Studio"
+                  onNavigate={onNavigate}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#08261E] bg-[#FFC439] hover:bg-[#F5B929] rounded-xl whitespace-nowrap shadow-gold cursor-pointer"
+                />
+              ) : user.role === 'teacher' && scheduledStudentsForDate[0]?.meetingLink ? (
+                <ClassroomLinkAction
+                  href={scheduledStudentsForDate[0].meetingLink}
+                  label="Start Next Class"
+                  onNavigate={onNavigate}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#08261E] bg-[#FFC439] hover:bg-[#F5B929] rounded-xl whitespace-nowrap shadow-gold cursor-pointer"
+                />
+              ) : undefined
+            }
+          />
+
           {/* ============================================================ */}
           {/* TEACHER WORKSPACE                                            */}
           {/* ============================================================ */}
@@ -1390,7 +1622,7 @@ export default function PortalPage({
               {teacherTab === 'overview' && (
                 <div className="space-y-6">
                   {/* Crisp Metrics Row */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
                     <div className="rounded-xl border border-[var(--border)] bg-white p-5">
                       <p className="text-xs text-[var(--muted-foreground)]">Assigned Students</p>
                       <p className="mt-1 text-2xl font-bold text-[var(--primary)] tabular-nums">
@@ -1418,8 +1650,8 @@ export default function PortalPage({
                   </div>
 
                   {/* Quick Actions + Next Sessions */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <div className="lg:col-span-8 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-5">
+                  <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                    <div className="xl:col-span-8 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-5">
                       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
                         <div>
                           <p className="text-xs font-semibold text-[#8C6218]">
@@ -1494,7 +1726,7 @@ export default function PortalPage({
                       )}
                     </div>
 
-                    <div className="lg:col-span-4 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-4">
+                    <div className="xl:col-span-4 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-4">
                       <h3 className="text-base font-bold text-[var(--foreground)]">
                         Quick Teacher Actions
                       </h3>
@@ -1695,8 +1927,8 @@ export default function PortalPage({
                                 )}
                               </div>
 
-                              <div className="pt-2 flex items-center justify-between gap-3">
-                                <p className="text-xs text-[var(--muted-foreground)]">
+                              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <p className="text-xs text-[var(--muted-foreground)] break-words">
                                   Last Log: {lastLog ? `${lastLog.date} — "${lastLog.lessonCovered}"` : 'None yet'}
                                 </p>
                                 <button
@@ -1904,11 +2136,11 @@ export default function PortalPage({
                         {assignedStudents.map((st) => (
                           <div
                             key={st.id}
-                            className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex items-center justify-between gap-3"
+                            className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                           >
-                            <div>
-                              <p className="text-sm font-bold text-[var(--foreground)]">{st.fullName}</p>
-                              <p className="text-xs text-[var(--muted-foreground)]">Student · {st.email}</p>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-[var(--foreground)] break-words">{st.fullName}</p>
+                              <p className="text-xs text-[var(--muted-foreground)] break-all">Student · {st.email}</p>
                             </div>
                             <button
                               type="button"
@@ -1996,9 +2228,9 @@ export default function PortalPage({
                         {portalData.salaryHistory.map((sal) => (
                           <div
                             key={sal.id}
-                            className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex items-center justify-between gap-3"
+                            className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
                           >
-                            <div>
+                            <div className="min-w-0">
                               <p className="text-sm font-bold text-[var(--foreground)] tabular-nums">
                                 {sal.monthLabel}
                               </p>
@@ -2423,18 +2655,19 @@ export default function PortalPage({
                         {invoices.map((inv) => (
                           <div
                             key={inv.id}
-                            className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex items-center justify-between gap-3"
+                            className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
                           >
-                            <div>
+                            <div className="min-w-0">
                               <p className="text-sm font-bold text-[var(--foreground)]">
-                                Invoice #{inv.id.slice(0, 8)} · {inv.title}
+                                Invoice #{inv.invoiceNumber || inv.id.slice(0, 8)} · {inv.planOrTitle}
                               </p>
                               <p className="text-xs text-[var(--muted-foreground)]">
-                                Issued: {inv.date} · Status: <strong>{inv.status}</strong>
+                                Billing: {inv.billingMonth || inv.createdAt.slice(0, 10)} · Status:{' '}
+                                <strong>{inv.status}</strong>
                               </p>
                             </div>
                             <span className="text-base font-bold text-[var(--primary)] tabular-nums">
-                              ${inv.amountUsd} USD
+                              ${inv.finalAmountUsd ?? inv.amountUsd} USD
                             </span>
                           </div>
                         ))}
@@ -2695,18 +2928,19 @@ export default function PortalPage({
                         {invoices.map((inv) => (
                           <div
                             key={inv.id}
-                            className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex items-center justify-between gap-3"
+                            className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
                           >
-                            <div>
+                            <div className="min-w-0">
                               <p className="text-sm font-bold text-[var(--foreground)]">
-                                Invoice #{inv.id.slice(0, 8)} · {inv.title}
+                                Invoice #{inv.invoiceNumber || inv.id.slice(0, 8)} · {inv.planOrTitle}
                               </p>
                               <p className="text-xs text-[var(--muted-foreground)]">
-                                Issued: {inv.date} · Status: <strong>{inv.status}</strong>
+                                Billing: {inv.billingMonth || inv.createdAt.slice(0, 10)} · Status:{' '}
+                                <strong>{inv.status}</strong>
                               </p>
                             </div>
                             <span className="text-base font-bold text-[var(--primary)] tabular-nums">
-                              ${inv.amountUsd} USD
+                              ${inv.finalAmountUsd ?? inv.amountUsd} USD
                             </span>
                           </div>
                         ))}
@@ -2723,14 +2957,14 @@ export default function PortalPage({
       {/* Quick In-Place Direct Chat Modal Popup */}
       {quickDmModal && user && token && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setQuickDmModal(null);
           }}
         >
-          <div className="w-full max-w-lg rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-lg my-auto rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
               <div>
                 <p className="text-xs font-semibold text-[#8C6218]">Direct Support Chat</p>
@@ -2769,7 +3003,7 @@ export default function PortalPage({
                             : 'bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)]'
                         }`}
                       >
-                        <p>{msg.message}</p>
+                        <p>{msg.body}</p>
                       </div>
                       <span className="text-[10px] text-[var(--muted-foreground)] mt-0.5 tabular-nums">
                         {msg.createdAt.slice(11, 16)}
@@ -2827,14 +3061,14 @@ export default function PortalPage({
 
       {shiftClassModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShiftClassModal(null);
           }}
         >
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-md my-auto rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
               <h3 className="text-lg font-bold text-[var(--primary)]">
                 Shift Class for {shiftClassModal.schedule.studentName}

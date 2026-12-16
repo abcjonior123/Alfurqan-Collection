@@ -1015,7 +1015,7 @@ export default function FreeTrialBookingSection({
                       2 Free Trials
                     </span>
                   </div>
-                  <div className="text-sm font-bold truncate mt-0.5">
+                  <div className="text-sm font-bold break-words leading-snug mt-0.5">
                     Standard Monthly Packages (2–5 Days/Wk)
                   </div>
                 </div>
@@ -1053,7 +1053,7 @@ export default function FreeTrialBookingSection({
                       1 Free Trial
                     </span>
                   </div>
-                  <div className="text-sm font-bold truncate mt-0.5">
+                  <div className="text-sm font-bold break-words leading-snug mt-0.5">
                     Hourly Scholars &amp; Founder Muhammad Usman
                   </div>
                 </div>
@@ -1182,12 +1182,12 @@ export default function FreeTrialBookingSection({
                                   >
                                     ·
                                   </span>
-                                  <h3 className="text-sm sm:text-base font-bold leading-snug truncate group-hover:underline">
+                                  <h3 className="text-sm sm:text-base font-bold leading-snug break-words group-hover:underline">
                                     {teacher.name}
                                   </h3>
                                 </div>
                                 <p
-                                  className={`text-xs mt-0.5 truncate ${
+                                  className={`text-xs mt-0.5 break-words ${
                                     teacher.isFounder
                                       ? 'text-white/80'
                                       : 'text-[var(--muted-foreground)]'
@@ -1496,11 +1496,11 @@ export default function FreeTrialBookingSection({
           role="dialog"
           aria-modal="true"
           aria-label={`${profileModalTeacher.name} Profile`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-1.5 sm:p-4 md:p-6 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 backdrop-blur-xs p-1.5 sm:p-4 md:p-6 overflow-y-auto"
           onClick={() => setProfileModalTeacher(null)}
         >
           <div
-            className="w-full max-w-6xl rounded-2xl sm:rounded-3xl border border-[#C28E2B]/60 bg-white shadow-2xl overflow-hidden max-h-[96vh] sm:max-h-[92vh] overflow-y-auto my-auto"
+            className="w-full max-w-6xl rounded-2xl sm:rounded-3xl border border-[#C28E2B]/60 bg-white shadow-2xl overflow-hidden max-h-[96dvh] sm:max-h-[92dvh] overflow-y-auto my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <InstructorProfilePage

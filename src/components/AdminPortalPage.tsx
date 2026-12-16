@@ -29,7 +29,6 @@ import {
   LayoutDashboard,
   Loader2,
   Lock,
-  LogOut,
   Mail,
   MessageCircle,
   PlayCircle,
@@ -189,6 +188,9 @@ import { CountryTimezoneFields, SearchableSelect } from './SearchableSelect';
 import { SmartBackBar } from './SmartNavigationControls';
 import StickyHorizontalScroll from './StickyHorizontalScroll';
 import TeacherWeeklyScheduleGrid from './TeacherWeeklyScheduleGrid';
+import PortalWorkspaceLayout, { type PortalMenuNode } from './PortalWorkspaceLayout';
+import PortalGreetingHeader from './PortalGreetingHeader';
+import PWAInstallPrompt from './PWAInstallPrompt';
 
 export type LeadStatus = 'new' | 'scheduled' | 'enrolled' | 'archived';
 
@@ -778,6 +780,7 @@ export default function AdminPortalPage({
     customRooms: false,
     studentLinks: false,
   });
+  const [activeVcSectionKey, setActiveVcSectionKey] = useState<string>('all');
 
   // Quick Enroll Recorded / Learning App Student & Inline Fee Record Modals
   const [quickEnrollModal, setQuickEnrollModal] = useState<{
@@ -3730,67 +3733,8 @@ export default function AdminPortalPage({
   const openParentMessagesCount = parentMessages.filter((m) => m.status === 'Open').length;
 
   return (
-    <div className="bg-[var(--background)] min-h-[80vh] py-10 lg:py-14">
-      <SmartBackBar
-        label={activeTab === 'overview' ? 'Back to Academy Home' : 'Back to Admin Overview'}
-        onBack={
-          activeTab === 'overview'
-            ? () => onNavigate({ type: 'home' }, 'top')
-            : () => {
-                setActiveTab('overview');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-        }
-      />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Top Console Bar */}
-        <div className="rounded-2xl bg-[var(--primary)] text-white p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-elegant">
-          <div>
-            <p className="text-xs font-semibold text-[#F5D68E]">
-              Alfurqan Academy · Database &amp; Content Console
-            </p>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-white">
-              Admin Management Portal
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {token && (
-              <NotificationBellPanel
-                token={token}
-                initialNotifications={notifications}
-                viewerId="admin"
-                onSelectTab={(tab) =>
-                  setActiveTab(
-                    ((tab === 'classes' ? 'virtual-classrooms' : tab) as AdminTab) ||
-                      'notifications'
-                  )
-                }
-                onOpenNotificationsCenter={() => setActiveTab('notifications')}
-              />
-            )}
-            <button
-              type="button"
-              onClick={() => onNavigate({ type: 'home' }, 'top')}
-              className="px-4 py-2 text-xs sm:text-sm font-semibold text-white border border-white/25 hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
-            >
-              View Live Website
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setToken(null);
-                setStatusBanner('');
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-[#08261E] bg-[#F5D68E] hover:bg-[#E7C26E] rounded-xl transition-colors cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" aria-hidden="true" />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </div>
-
+    <div className="bg-[var(--background)] min-h-screen pt-0 pb-10 xl:pt-5 xl:pb-12 overflow-x-clip">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
         {statusBanner && (
           <div className="rounded-xl border border-[var(--primary)]/30 bg-white px-4 py-3 flex items-center justify-between gap-4 text-sm text-[var(--primary)] font-medium">
             <div className="flex items-center gap-2">
@@ -3807,241 +3751,862 @@ export default function AdminPortalPage({
           </div>
         )}
 
-        {/* Independent-Scroll Grouped Left Sidebar & Main Workspace Split */}
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-          <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#C28E2B]/45 bg-white p-3 space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto gold-scrollbar shadow-sm">
-            {[
-              {
-                heading: 'School Management',
-                items: [
-                  {
-                    id: 'overview' as AdminTab,
-                    label: 'Admin Overview',
-                    icon: LayoutDashboard,
-                  },
-                  {
-                    id: 'leads' as AdminTab,
-                    label: 'Trial & Contact Leads',
-                    count: leads.length,
-                    icon: Users,
-                  },
-                  {
-                    id: 'featured-teachers' as AdminTab,
-                    label: 'Featured Teachers & Leads',
-                    count:
-                      featuredTeacherLeads.filter((l) => l.status === 'Pending').length ||
-                      featuredTeacherLeads.length,
-                    icon: UserCheck,
-                  },
-                  {
-                    id: 'users' as AdminTab,
-                    label: 'People Directory',
-                    count: portalUsers.length,
-                    icon: GraduationCap,
-                  },
-                  {
-                    id: 'schedules' as AdminTab,
-                    label: 'Timetables & Logs',
-                    count: schedules.length,
-                    icon: Calendar,
-                  },
-                  {
-                    id: 'virtual-classrooms' as AdminTab,
-                    label: 'Virtual Classrooms & Monitor',
-                    count: liveRooms.length || virtualRooms.length,
-                    icon: Video,
-                  },
-                  {
-                    id: 'live-translation' as AdminTab,
-                    label: 'AI Translation & Training',
-                    icon: Languages,
-                  },
-                  {
-                    id: 'attendance' as AdminTab,
-                    label: 'Attendance Register',
-                    count: liveStudentsList.length,
-                    icon: CheckSquare,
-                  },
-                  {
-                    id: 'teacher-attendance' as AdminTab,
-                    label: 'Teacher Attendance',
-                    count: teachersList.length,
-                    icon: UserCheck,
-                  },
-                  {
-                    id: 'monthly-reports' as AdminTab,
-                    label: 'Monthly Faculty Reports',
-                    count: teacherMonthlyReports.length,
-                    icon: FileBarChart2,
-                  },
-                  {
-                    id: 'reports' as AdminTab,
-                    label: 'Progress Reports',
-                    count: progressReports.length,
-                    icon: ClipboardList,
-                  },
-                  {
-                    id: 'certificates' as AdminTab,
-                    label: 'Certificates',
-                    count: certificates.length,
-                    icon: Award,
-                  },
-                  {
-                    id: 'notifications' as AdminTab,
-                    label: 'Alerts & Parent Inbox',
-                    count: unreadNotificationCount + openParentMessagesCount,
-                    icon: Bell,
-                  },
-                ],
-              },
-              {
-                heading: 'Billing & Finance',
-                items: [
-                  {
-                    id: 'fee-details' as AdminTab,
-                    label: 'Fee Details',
-                    count: studentsList.filter((s) => s.tuitionStatus !== 'Active · Paid').length,
-                    icon: Wallet,
-                  },
-                  {
-                    id: 'salaries' as AdminTab,
-                    label: 'Teacher Salaries (PKR)',
-                    count: teachersList.length,
-                    icon: Users,
-                  },
-                  {
-                    id: 'finance' as AdminTab,
-                    label: 'Finance & Sadaqah',
-                    icon: TrendingUp,
-                  },
-                  {
-                    id: 'invoices' as AdminTab,
-                    label: 'Invoice Generator',
-                    count: invoices.filter((i) => i.status !== 'Paid' && i.status !== 'Cancelled').length,
-                    icon: Receipt,
-                  },
-                  {
-                    id: 'payments' as AdminTab,
-                    label: 'PayPal & Cards',
-                    count: payments.length,
-                    icon: CreditCard,
-                  },
-                  {
-                    id: 'learning-app' as AdminTab,
-                    label: 'Learning App',
-                    count: interactiveCourses.length,
-                    icon: Sparkles,
-                  },
-                  {
-                    id: 'self-paced' as AdminTab,
-                    label: 'Recorded Courses',
-                    count: selfPacedCourses.length,
-                    icon: PlayCircle,
-                  },
-                  {
-                    id: 'ebooks' as AdminTab,
-                    label: 'Ebooks Store',
-                    count: ebooks.length,
-                    icon: FileText,
-                  },
-                  {
-                    id: 'videos' as AdminTab,
-                    label: 'Videos Library',
-                    count: videos.length,
-                    icon: Film,
-                  },
-                ],
-              },
-              {
-                heading: 'Website & Permissions',
-                items: [
-                  {
-                    id: 'pages' as AdminTab,
-                    label: 'Pages Management',
-                    count: customPages.length,
-                    icon: Globe,
-                  },
-                  {
-                    id: 'access-control' as AdminTab,
-                    label: 'Manager & Coordinator',
-                    icon: Sliders,
-                  },
-                  {
-                    id: 'blog' as AdminTab,
-                    label: 'SEO Blog Publisher',
-                    count: blogArticles.length,
-                    icon: BookOpen,
-                  },
-                  {
-                    id: 'tuition' as AdminTab,
-                    label: 'Tuition Plans',
-                    icon: DollarSign,
-                  },
-                  {
-                    id: 'integrations' as AdminTab,
-                    label: 'PayPal & Analytics',
-                    icon: BarChart3,
-                  },
-                  {
-                    id: 'email-studio' as AdminTab,
-                    label: 'Email Templates',
-                    count: sentEmailLogs.length || undefined,
-                    icon: Mail,
-                  },
-                  {
-                    id: 'setup-guide' as AdminTab,
-                    label: 'Setup, SMTP & Secrets',
-                    icon: KeyRound,
-                  },
-                ],
-              },
-            ].map((group) => (
-              <div key={group.heading} className="space-y-1">
-                <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#8C6218] border-b border-[#F5E7BC] hidden lg:block">
-                  {group.heading}
-                </p>
-                <div className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0 gold-scrollbar">
-                  {group.items.map((item) => {
-                    const active = activeTab === item.id;
-                    const IconComp = item.icon;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setActiveTab(item.id)}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                          active
-                            ? 'bg-[var(--primary)] text-white border border-[#C28E2B]/60'
-                            : 'text-[var(--foreground)] hover:bg-[#FFF9E8]'
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <IconComp className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span>{item.label}</span>
-                        </span>
-                        {item.count !== undefined && (
-                          <span
-                            className={`text-[11px] font-bold px-1.5 py-0.5 rounded tabular-nums ${
-                              active
-                                ? 'bg-[#C28E2B] text-white'
-                                : 'bg-[#F5E7BC] text-[#8C6218]'
-                            }`}
-                          >
-                            {item.count}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </aside>
+        <PWAInstallPrompt
+          variant="portal-banner"
+          authToken={token}
+          contextTitle="Al-Furqan Academy Portal"
+        />
 
-          <div
-            ref={workspaceRef}
-            className="flex-1 min-w-0 w-full space-y-5"
-          >
+        {/* Collapsible Sticky Desktop Sidebar + Flush-Top Mobile/Tablet Burger Bar */}
+        {(() => {
+          const pendingFeaturedCount =
+            featuredTeacherLeads.filter((l) => l.status === 'Pending').length ||
+            featuredTeacherLeads.length;
+          const unpaidFeesCount = studentsList.filter(
+            (s) => s.tuitionStatus !== 'Active · Paid'
+          ).length;
+          const unpaidInvoicesCount = invoices.filter(
+            (i) => i.status !== 'Paid' && i.status !== 'Cancelled'
+          ).length;
+          const alertsInboxCount = unreadNotificationCount + openParentMessagesCount;
+
+          const openPeopleFilter = (segment: PeopleSegmentFilter) => {
+            setActiveTab('users');
+            setUserRoleFilter(segment);
+            setPeoplePage(1);
+          };
+
+          const openLeadStatus = (status: 'all' | LeadStatus) => {
+            setActiveTab('leads');
+            setLeadFilter(status);
+            setLeadsPage(1);
+          };
+
+          const openInvoiceStatus = (status: 'all' | InvoiceStatus) => {
+            setActiveTab('invoices');
+            setInvoiceStatusFilter(status);
+            setInvoicesPage(1);
+          };
+
+          const openVcSection = (
+            sec: 'live' | 'generator' | 'monitor' | 'teacherRooms' | 'customRooms' | 'studentLinks'
+          ) => {
+            setActiveTab('virtual-classrooms');
+            setActiveVcSectionKey(sec);
+            setVcSectionsOpen((prev) => ({
+              ...prev,
+              [sec]: true,
+            }));
+            window.setTimeout(() => {
+              document
+                .getElementById(`admin-vc-${sec}`)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 60);
+          };
+
+          const activeAdminSidebarKey = (() => {
+            if (activeTab === 'users') {
+              if (userRoleFilter === 'alumni-students') {
+                return `users:alumni-students:${alumniSubFilter}`;
+              }
+              return `users:${userRoleFilter}`;
+            }
+            if (activeTab === 'leads') return `leads:${leadFilter}`;
+            if (activeTab === 'invoices') return `invoices:${invoiceStatusFilter}`;
+            if (activeTab === 'notifications') return `notifications:${dmRoleFilter}`;
+            if (activeTab === 'learning-app') return `learning-app:${adminIntStageFilter}`;
+            if (activeTab === 'virtual-classrooms' && activeVcSectionKey !== 'all') {
+              return `vc:${activeVcSectionKey}`;
+            }
+            return activeTab;
+          })();
+
+          const adminNodes: PortalMenuNode[] = [
+            {
+              id: 'overview',
+              label: 'Admin Overview',
+              icon: LayoutDashboard,
+              selectKey: 'overview',
+              onSelect: () => setActiveTab('overview'),
+            },
+            {
+              id: 'admissions-people',
+              label: 'Admissions & People',
+              icon: Users,
+              badge: leads.length + pendingFeaturedCount || undefined,
+              children: [
+                {
+                  id: 'leads-folder',
+                  label: 'Trial & Contact Leads',
+                  icon: Users,
+                  badge: leads.length || undefined,
+                  onSelect: () => openLeadStatus('all'),
+                  children: [
+                    {
+                      id: 'leads-all',
+                      label: 'All Inquiries',
+                      icon: Users,
+                      badge: leadStats.total || undefined,
+                      selectKey: 'leads:all',
+                      onSelect: () => openLeadStatus('all'),
+                    },
+                    {
+                      id: 'leads-new',
+                      label: 'New Leads',
+                      icon: Sparkles,
+                      badge: leadStats.newCount || undefined,
+                      selectKey: 'leads:new',
+                      onSelect: () => openLeadStatus('new'),
+                    },
+                    {
+                      id: 'leads-scheduled',
+                      label: 'Trials Scheduled',
+                      icon: Calendar,
+                      badge: leadStats.scheduledCount || undefined,
+                      selectKey: 'leads:scheduled',
+                      onSelect: () => openLeadStatus('scheduled'),
+                    },
+                    {
+                      id: 'leads-enrolled',
+                      label: 'Enrolled Students',
+                      icon: CheckCircle2,
+                      badge: leadStats.enrolledCount || undefined,
+                      selectKey: 'leads:enrolled',
+                      onSelect: () => openLeadStatus('enrolled'),
+                    },
+                    {
+                      id: 'leads-archived',
+                      label: 'Archived Leads',
+                      icon: FileText,
+                      selectKey: 'leads:archived',
+                      onSelect: () => openLeadStatus('archived'),
+                    },
+                  ],
+                },
+                {
+                  id: 'featured-teachers',
+                  label: 'Featured Teachers & Leads',
+                  icon: UserCheck,
+                  badge: pendingFeaturedCount || undefined,
+                  selectKey: 'featured-teachers',
+                  onSelect: () => setActiveTab('featured-teachers'),
+                },
+                {
+                  id: 'users-folder',
+                  label: 'People Directory',
+                  icon: GraduationCap,
+                  badge: portalUsers.length || undefined,
+                  onSelect: () => openPeopleFilter('all'),
+                  children: [
+                    {
+                      id: 'users-all',
+                      groupLabel: 'Filter Directory',
+                      label: 'All People',
+                      icon: Users,
+                      badge: portalUsers.length || undefined,
+                      selectKey: 'users:all',
+                      onSelect: () => openPeopleFilter('all'),
+                    },
+                    {
+                      id: 'users-live-students',
+                      label: 'Live Classes Students',
+                      icon: Video,
+                      badge: liveStudentsList.length || undefined,
+                      selectKey: 'users:live-students',
+                      onSelect: () => openPeopleFilter('live-students'),
+                    },
+                    {
+                      id: 'users-alumni-folder',
+                      label: 'Completed & Left',
+                      icon: GraduationCap,
+                      badge: alumniStudentsList.length || undefined,
+                      onSelect: () => {
+                        openPeopleFilter('alumni-students');
+                        setAlumniSubFilter('all');
+                      },
+                      children: [
+                        {
+                          id: 'users-alumni-all',
+                          label: 'All Archive',
+                          icon: Users,
+                          badge: alumniStudentsList.length || undefined,
+                          selectKey: 'users:alumni-students:all',
+                          onSelect: () => {
+                            openPeopleFilter('alumni-students');
+                            setAlumniSubFilter('all');
+                          },
+                        },
+                        {
+                          id: 'users-alumni-completed',
+                          label: 'Course Completed',
+                          icon: Award,
+                          badge: completedAlumniCount || undefined,
+                          selectKey: 'users:alumni-students:completed',
+                          onSelect: () => {
+                            openPeopleFilter('alumni-students');
+                            setAlumniSubFilter('completed');
+                          },
+                        },
+                        {
+                          id: 'users-alumni-left',
+                          label: 'Left Academy',
+                          icon: FileText,
+                          badge: leftStudentsCount || undefined,
+                          selectKey: 'users:alumni-students:left',
+                          onSelect: () => {
+                            openPeopleFilter('alumni-students');
+                            setAlumniSubFilter('left');
+                          },
+                        },
+                      ],
+                    },
+                    {
+                      id: 'users-recorded-students',
+                      label: 'Recorded Courses',
+                      icon: PlayCircle,
+                      badge: recordedStudentsList.length || undefined,
+                      selectKey: 'users:recorded-students',
+                      onSelect: () => openPeopleFilter('recorded-students'),
+                    },
+                    {
+                      id: 'users-app-students',
+                      label: 'Learning App',
+                      icon: Sparkles,
+                      badge: appStudentsList.length || undefined,
+                      selectKey: 'users:app-students',
+                      onSelect: () => openPeopleFilter('app-students'),
+                    },
+                    {
+                      id: 'users-teachers',
+                      label: 'Teachers',
+                      icon: UserCheck,
+                      badge: teachersList.length || undefined,
+                      selectKey: 'users:teacher',
+                      onSelect: () => openPeopleFilter('teacher'),
+                    },
+                    {
+                      id: 'users-parents',
+                      label: 'Parents',
+                      icon: Users,
+                      badge: parentsList.length || undefined,
+                      selectKey: 'users:parent',
+                      onSelect: () => openPeopleFilter('parent'),
+                    },
+                    {
+                      id: 'users-managers',
+                      label: 'Managers',
+                      icon: Shield,
+                      badge: managersList.length || undefined,
+                      selectKey: 'users:manager',
+                      onSelect: () => openPeopleFilter('manager'),
+                    },
+                    {
+                      id: 'users-coordinators',
+                      label: 'Coordinators',
+                      icon: Sliders,
+                      badge: coordinatorsList.length || undefined,
+                      selectKey: 'users:coordinator',
+                      onSelect: () => openPeopleFilter('coordinator'),
+                    },
+                    {
+                      id: 'users-accountants',
+                      label: 'Accountants',
+                      icon: Wallet,
+                      badge: accountantsList.length || undefined,
+                      selectKey: 'users:accountant',
+                      onSelect: () => openPeopleFilter('accountant'),
+                    },
+                    {
+                      id: 'users-add-teacher',
+                      groupLabel: 'Add & Enroll Actions',
+                      label: 'Add Teacher',
+                      icon: Plus,
+                      onSelect: () => {
+                        setActiveTab('users');
+                        setEditingUser(createEmptyUserDraft('teacher'));
+                      },
+                    },
+                    {
+                      id: 'users-add-student',
+                      label: 'Add Live Student',
+                      icon: Plus,
+                      onSelect: () => {
+                        setActiveTab('users');
+                        setEditingUser(createEmptyUserDraft('student'));
+                      },
+                    },
+                    {
+                      id: 'users-add-coordinator',
+                      label: 'Add Coordinator',
+                      icon: Plus,
+                      onSelect: () => {
+                        setActiveTab('users');
+                        setEditingUser(createEmptyUserDraft('coordinator'));
+                      },
+                    },
+                    {
+                      id: 'users-add-manager',
+                      label: 'Add Manager',
+                      icon: Plus,
+                      onSelect: () => {
+                        setActiveTab('users');
+                        setEditingUser(createEmptyUserDraft('manager'));
+                      },
+                    },
+                    {
+                      id: 'users-add-accountant',
+                      label: 'Add Accountant',
+                      icon: Plus,
+                      onSelect: () => {
+                        setActiveTab('users');
+                        setEditingUser(createEmptyUserDraft('accountant'));
+                      },
+                    },
+                    {
+                      id: 'users-add-parent',
+                      label: 'Add Parent',
+                      icon: Plus,
+                      onSelect: () => {
+                        setActiveTab('users');
+                        setEditingUser(createEmptyUserDraft('parent'));
+                      },
+                    },
+                    {
+                      id: 'users-enroll-recorded',
+                      label: 'Enroll Recorded',
+                      icon: PlayCircle,
+                      onSelect: () => {
+                        setActiveTab('users');
+                        setQuickEnrollModal({
+                          mode: 'recorded',
+                          targetType: studentsList.length > 0 ? 'existing' : 'new',
+                          existingStudentId: studentsList[0]?.id || '',
+                          courseId: selfPacedCourses[0]?.id || '',
+                          appPlan: 'monthly',
+                          fullName: '',
+                          email: '',
+                          phone: '',
+                          password: '',
+                        });
+                      },
+                    },
+                    {
+                      id: 'users-enroll-app',
+                      label: 'Enroll Learning App',
+                      icon: Sparkles,
+                      onSelect: () => {
+                        setActiveTab('users');
+                        setQuickEnrollModal({
+                          mode: 'app',
+                          targetType: studentsList.length > 0 ? 'existing' : 'new',
+                          existingStudentId: studentsList[0]?.id || '',
+                          courseId: interactiveCourses[0]?.id || '',
+                          appPlan: 'monthly',
+                          fullName: '',
+                          email: '',
+                          phone: '',
+                          password: '',
+                        });
+                      },
+                    },
+                  ],
+                },
+                {
+                  id: 'access-control',
+                  label: 'Manager & Coordinator',
+                  icon: Sliders,
+                  selectKey: 'access-control',
+                  onSelect: () => setActiveTab('access-control'),
+                },
+              ],
+            },
+            {
+              id: 'classes-attendance',
+              label: 'Classes & Attendance',
+              icon: Video,
+              badge: liveRooms.length || virtualRooms.length || undefined,
+              children: [
+                {
+                  id: 'vc-folder',
+                  label: 'Virtual Classrooms & Monitor',
+                  icon: Video,
+                  badge: liveRooms.length || virtualRooms.length || undefined,
+                  onSelect: () => {
+                    setActiveTab('virtual-classrooms');
+                    setActiveVcSectionKey('all');
+                  },
+                  children: [
+                    {
+                      id: 'vc-all',
+                      groupLabel: 'Classroom Sections',
+                      label: 'All Classroom Sections',
+                      icon: Video,
+                      selectKey: 'virtual-classrooms',
+                      onSelect: () => {
+                        setActiveTab('virtual-classrooms');
+                        setActiveVcSectionKey('all');
+                        setVcSectionsOpen({
+                          live: true,
+                          generator: true,
+                          monitor: true,
+                          teacherRooms: true,
+                          customRooms: true,
+                          studentLinks: true,
+                        });
+                      },
+                    },
+                    {
+                      id: 'vc-live',
+                      label: 'Live Active Rooms',
+                      icon: Video,
+                      badge: liveRooms.length || undefined,
+                      selectKey: 'vc:live',
+                      onSelect: () => openVcSection('live'),
+                    },
+                    {
+                      id: 'vc-generator',
+                      label: 'Meeting Link Generator',
+                      icon: Plus,
+                      selectKey: 'vc:generator',
+                      onSelect: () => openVcSection('generator'),
+                    },
+                    {
+                      id: 'vc-monitor',
+                      label: 'Live Classes Monitor',
+                      icon: ClipboardList,
+                      selectKey: 'vc:monitor',
+                      onSelect: () => openVcSection('monitor'),
+                    },
+                    {
+                      id: 'vc-teacher-rooms',
+                      label: 'Teachers Open Rooms',
+                      icon: UserCheck,
+                      selectKey: 'vc:teacherRooms',
+                      onSelect: () => openVcSection('teacherRooms'),
+                    },
+                    {
+                      id: 'vc-custom-rooms',
+                      label: 'Custom Meeting Rooms',
+                      icon: KeyRound,
+                      badge: virtualRooms.length || undefined,
+                      selectKey: 'vc:customRooms',
+                      onSelect: () => openVcSection('customRooms'),
+                    },
+                    {
+                      id: 'vc-student-links',
+                      label: 'Student Permanent Links',
+                      icon: GraduationCap,
+                      selectKey: 'vc:studentLinks',
+                      onSelect: () => openVcSection('studentLinks'),
+                    },
+                    {
+                      id: 'vc-monitor-today',
+                      groupLabel: 'Quick Monitor Actions',
+                      label: 'Monitor Today',
+                      icon: Calendar,
+                      onSelect: () => {
+                        setMonitorDate(new Date().toISOString().slice(0, 10));
+                        openVcSection('monitor');
+                      },
+                    },
+                    {
+                      id: 'vc-monitor-tomorrow',
+                      label: 'Monitor Tomorrow',
+                      icon: Calendar,
+                      onSelect: () => {
+                        setMonitorDate(
+                          addDaysToIso(new Date().toISOString().slice(0, 10), 1)
+                        );
+                        openVcSection('monitor');
+                      },
+                    },
+                  ],
+                },
+                {
+                  id: 'schedules-folder',
+                  label: 'Timetables & Logs',
+                  icon: Calendar,
+                  badge: schedules.length || undefined,
+                  onSelect: () => setActiveTab('schedules'),
+                  children: [
+                    {
+                      id: 'schedules-all',
+                      label: 'All Schedules & Logs',
+                      icon: Calendar,
+                      badge: schedules.length || undefined,
+                      selectKey: 'schedules',
+                      onSelect: () => setActiveTab('schedules'),
+                    },
+                    {
+                      id: 'schedules-assign',
+                      groupLabel: 'Actions',
+                      label: 'Assign Class Schedule',
+                      icon: Plus,
+                      onSelect: () => {
+                        setActiveTab('schedules');
+                        if (studentsList.length > 0 && teachersList.length > 0) {
+                          setEditingSchedule(
+                            createEmptyScheduleDraft(
+                              studentsList[0]?.id || '',
+                              teachersList[0]?.id || ''
+                            )
+                          );
+                        }
+                      },
+                    },
+                  ],
+                },
+                {
+                  id: 'live-translation',
+                  label: 'AI Translation & Training',
+                  icon: Languages,
+                  selectKey: 'live-translation',
+                  onSelect: () => setActiveTab('live-translation'),
+                },
+                {
+                  id: 'attendance',
+                  label: 'Attendance Register',
+                  icon: CheckSquare,
+                  badge: liveStudentsList.length || undefined,
+                  selectKey: 'attendance',
+                  onSelect: () => setActiveTab('attendance'),
+                },
+                {
+                  id: 'teacher-attendance',
+                  label: 'Teacher Attendance',
+                  icon: UserCheck,
+                  badge: teachersList.length || undefined,
+                  selectKey: 'teacher-attendance',
+                  onSelect: () => setActiveTab('teacher-attendance'),
+                },
+              ],
+            },
+            {
+              id: 'reports-inbox',
+              label: 'Reports & Alerts',
+              icon: ClipboardList,
+              badge: alertsInboxCount || undefined,
+              children: [
+                {
+                  id: 'reports',
+                  label: 'Progress Reports',
+                  icon: ClipboardList,
+                  badge: progressReports.length || undefined,
+                  selectKey: 'reports',
+                  onSelect: () => setActiveTab('reports'),
+                },
+                {
+                  id: 'monthly-reports',
+                  label: 'Monthly Faculty Reports',
+                  icon: FileBarChart2,
+                  badge: teacherMonthlyReports.length || undefined,
+                  selectKey: 'monthly-reports',
+                  onSelect: () => setActiveTab('monthly-reports'),
+                },
+                {
+                  id: 'certificates',
+                  label: 'Certificates',
+                  icon: Award,
+                  badge: certificates.length || undefined,
+                  selectKey: 'certificates',
+                  onSelect: () => setActiveTab('certificates'),
+                },
+                {
+                  id: 'notifications-folder',
+                  label: 'Alerts & Parent Inbox',
+                  icon: Bell,
+                  badge: alertsInboxCount || undefined,
+                  onSelect: () => {
+                    setActiveTab('notifications');
+                    setDmRoleFilter('all');
+                  },
+                  children: [
+                    {
+                      id: 'notifications-all',
+                      label: 'All Messages & Alerts',
+                      icon: Bell,
+                      badge: alertsInboxCount || undefined,
+                      selectKey: 'notifications:all',
+                      onSelect: () => {
+                        setActiveTab('notifications');
+                        setDmRoleFilter('all');
+                      },
+                    },
+                    {
+                      id: 'notifications-staff',
+                      label: 'Teachers ↔ Staff Chat',
+                      icon: Users,
+                      selectKey: 'notifications:staff',
+                      onSelect: () => {
+                        setActiveTab('notifications');
+                        setDmRoleFilter('staff');
+                      },
+                    },
+                    {
+                      id: 'notifications-families',
+                      label: 'Teachers ↔ Families Chat',
+                      icon: MessageCircle,
+                      selectKey: 'notifications:families',
+                      onSelect: () => {
+                        setActiveTab('notifications');
+                        setDmRoleFilter('families');
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'billing-finance',
+              label: 'Fees, Payroll & Finance',
+              icon: Wallet,
+              badge: unpaidFeesCount + unpaidInvoicesCount || undefined,
+              children: [
+                {
+                  id: 'fee-details',
+                  label: 'Fee Details',
+                  icon: Wallet,
+                  badge: unpaidFeesCount || undefined,
+                  selectKey: 'fee-details',
+                  onSelect: () => setActiveTab('fee-details'),
+                },
+                {
+                  id: 'invoices-folder',
+                  label: 'Invoice Generator',
+                  icon: Receipt,
+                  badge: unpaidInvoicesCount || undefined,
+                  onSelect: () => openInvoiceStatus('all'),
+                  children: [
+                    {
+                      id: 'invoices-all',
+                      label: 'All Invoices',
+                      icon: Receipt,
+                      badge: invoices.length || undefined,
+                      selectKey: 'invoices:all',
+                      onSelect: () => openInvoiceStatus('all'),
+                    },
+                    {
+                      id: 'invoices-sent',
+                      label: 'Sent · Due',
+                      icon: Send,
+                      selectKey: 'invoices:Sent · Due',
+                      onSelect: () => openInvoiceStatus('Sent · Due'),
+                    },
+                    {
+                      id: 'invoices-paid',
+                      label: 'Paid Invoices',
+                      icon: CheckCircle2,
+                      selectKey: 'invoices:Paid',
+                      onSelect: () => openInvoiceStatus('Paid'),
+                    },
+                    {
+                      id: 'invoices-overdue',
+                      label: 'Overdue Invoices',
+                      icon: FileText,
+                      selectKey: 'invoices:Overdue',
+                      onSelect: () => openInvoiceStatus('Overdue'),
+                    },
+                    {
+                      id: 'invoices-draft',
+                      label: 'Draft Invoices',
+                      icon: Edit3,
+                      selectKey: 'invoices:Draft',
+                      onSelect: () => openInvoiceStatus('Draft'),
+                    },
+                  ],
+                },
+                {
+                  id: 'payments',
+                  label: 'PayPal & Cards',
+                  icon: CreditCard,
+                  badge: payments.length || undefined,
+                  selectKey: 'payments',
+                  onSelect: () => setActiveTab('payments'),
+                },
+                {
+                  id: 'salaries',
+                  label: 'Teacher Salaries (PKR)',
+                  icon: Users,
+                  badge: teachersList.length || undefined,
+                  selectKey: 'salaries',
+                  onSelect: () => setActiveTab('salaries'),
+                },
+                {
+                  id: 'finance',
+                  label: 'Finance & Sadaqah',
+                  icon: TrendingUp,
+                  selectKey: 'finance',
+                  onSelect: () => setActiveTab('finance'),
+                },
+              ],
+            },
+            {
+              id: 'programs-catalog',
+              label: 'Programs & Store',
+              icon: Sparkles,
+              children: [
+                {
+                  id: 'learning-app-folder',
+                  label: 'Learning App',
+                  icon: Sparkles,
+                  badge: interactiveCourses.length || undefined,
+                  onSelect: () => {
+                    setActiveTab('learning-app');
+                    setAdminIntStageFilter('all');
+                  },
+                  children: [
+                    {
+                      id: 'learning-app-all',
+                      label: 'All App Levels',
+                      icon: Sparkles,
+                      selectKey: 'learning-app:all',
+                      onSelect: () => {
+                        setActiveTab('learning-app');
+                        setAdminIntStageFilter('all');
+                      },
+                    },
+                    ...SPOKEN_ARABIC_STAGES.map((st) => ({
+                      id: `learning-app-stage-${st.stageNumber}`,
+                      label: `Stage ${st.stageNumber} (${st.rangeLabel.replace('Levels ', 'L')})`,
+                      icon: BookOpen,
+                      selectKey: `learning-app:${st.stageNumber}`,
+                      onSelect: () => {
+                        setActiveTab('learning-app');
+                        setAdminIntStageFilter(st.stageNumber);
+                      },
+                    })),
+                  ],
+                },
+                {
+                  id: 'self-paced',
+                  label: 'Recorded Courses',
+                  icon: PlayCircle,
+                  badge: selfPacedCourses.length || undefined,
+                  selectKey: 'self-paced',
+                  onSelect: () => setActiveTab('self-paced'),
+                },
+                {
+                  id: 'ebooks',
+                  label: 'Ebooks Store',
+                  icon: FileText,
+                  badge: ebooks.length || undefined,
+                  selectKey: 'ebooks',
+                  onSelect: () => setActiveTab('ebooks'),
+                },
+                {
+                  id: 'videos',
+                  label: 'Videos Library',
+                  icon: Film,
+                  badge: videos.length || undefined,
+                  selectKey: 'videos',
+                  onSelect: () => setActiveTab('videos'),
+                },
+              ],
+            },
+            {
+              id: 'website-setup',
+              label: 'Website, Email & Setup',
+              icon: Globe,
+              children: [
+                {
+                  id: 'pages',
+                  label: 'Pages Management',
+                  icon: Globe,
+                  badge: customPages.length || undefined,
+                  selectKey: 'pages',
+                  onSelect: () => setActiveTab('pages'),
+                },
+                {
+                  id: 'blog',
+                  label: 'SEO Blog Publisher',
+                  icon: BookOpen,
+                  badge: blogArticles.length || undefined,
+                  selectKey: 'blog',
+                  onSelect: () => setActiveTab('blog'),
+                },
+                {
+                  id: 'tuition',
+                  label: 'Tuition Plans',
+                  icon: DollarSign,
+                  selectKey: 'tuition',
+                  onSelect: () => setActiveTab('tuition'),
+                },
+                {
+                  id: 'integrations',
+                  label: 'PayPal & Analytics',
+                  icon: BarChart3,
+                  selectKey: 'integrations',
+                  onSelect: () => setActiveTab('integrations'),
+                },
+                {
+                  id: 'email-studio',
+                  label: 'Email Templates',
+                  icon: Mail,
+                  badge: sentEmailLogs.length || undefined,
+                  selectKey: 'email-studio',
+                  onSelect: () => setActiveTab('email-studio'),
+                },
+                {
+                  id: 'setup-guide',
+                  label: 'Setup, SMTP & Secrets',
+                  icon: KeyRound,
+                  selectKey: 'setup-guide',
+                  onSelect: () => setActiveTab('setup-guide'),
+                },
+              ],
+            },
+          ];
+
+          return (
+            <PortalWorkspaceLayout
+              title="Admin Workspace"
+              nodes={adminNodes}
+              activeKey={activeAdminSidebarKey}
+              headerNotificationSlot={
+                token ? (
+                  <NotificationBellPanel
+                    iconOnly
+                    token={token}
+                    initialNotifications={notifications}
+                    viewerId="admin"
+                    onSelectTab={(tab) =>
+                      setActiveTab(
+                        ((tab === 'classes' ? 'virtual-classrooms' : tab) as AdminTab) ||
+                          'notifications'
+                      )
+                    }
+                    onOpenNotificationsCenter={() => setActiveTab('notifications')}
+                  />
+                ) : undefined
+              }
+              renderSidebarNotification={(collapsed) =>
+                token ? (
+                  <NotificationBellPanel
+                    iconOnly={collapsed}
+                    fullWidth={!collapsed}
+                    popoverPlacement="fixed-top"
+                    token={token}
+                    initialNotifications={notifications}
+                    viewerId="admin"
+                    onSelectTab={(tab) =>
+                      setActiveTab(
+                        ((tab === 'classes' ? 'virtual-classrooms' : tab) as AdminTab) ||
+                          'notifications'
+                      )
+                    }
+                    onOpenNotificationsCenter={() => setActiveTab('notifications')}
+                  />
+                ) : null
+              }
+              onRefresh={token ? () => void loadDashboard(token) : undefined}
+              isRefreshing={isLoadingData}
+              onViewWebsite={() => onNavigate({ type: 'home' }, 'top')}
+              onSignOut={() => {
+                setToken(null);
+                setStatusBanner('');
+              }}
+              workspaceRef={workspaceRef}
+            >
 
         {isLoadingData ? (
           <div className="py-12 flex items-center justify-center gap-2 text-sm text-[var(--muted-foreground)]">
@@ -4050,6 +4615,24 @@ export default function AdminPortalPage({
           </div>
         ) : (
           <>
+            <PortalGreetingHeader
+              fullName="Administrator"
+              role="admin"
+              roleLabel="Head of Academy & Executive Admin"
+              secondaryInfo={`${liveStudentsList.length} Live Students · ${teachersList.length} Faculty · ${schedules.filter((s) => s.active).length} Active Schedules`}
+              badgeText="Master Console Verified"
+              actionSlot={
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('virtual-classrooms')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#08261E] bg-[#FFC439] hover:bg-[#F5B929] rounded-xl cursor-pointer whitespace-nowrap shadow-xs"
+                >
+                  <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Classrooms Monitor ({liveRooms.length})</span>
+                </button>
+              }
+            />
+
             {/* TAB 0: ADMIN PANEL OVERVIEW HUB */}
             {activeTab === 'overview' && (() => {
               const todayIso = new Date().toISOString().slice(0, 10);
@@ -6486,10 +7069,10 @@ export default function AdminPortalPage({
 
             {/* TAB: YOUTUBE VIDEO LIBRARY */}
             {activeTab === 'videos' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
                 <form
                   onSubmit={handleAddVideo}
-                  className="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-4"
+                  className="xl:col-span-5 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-4"
                 >
                   <h2 className="text-lg font-bold text-[var(--primary)]">
                     Add Channel Video to Website
@@ -6567,7 +7150,7 @@ export default function AdminPortalPage({
                   </button>
                 </form>
 
-                <div className="lg:col-span-7 space-y-3">
+                <div className="xl:col-span-7 space-y-3">
                   <h2 className="text-lg font-bold text-[var(--foreground)]">
                     Published Videos ({videos.length})
                   </h2>
@@ -6622,9 +7205,9 @@ export default function AdminPortalPage({
                       .map((pay) => (
                       <div
                         key={pay.id}
-                        className="rounded-2xl border border-[var(--border)] bg-white p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                        className="rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5 space-y-3"
                       >
-                        <div className="space-y-1">
+                        <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                             <span className="text-[#8C6218] tabular-nums">{pay.referenceId}</span>
                             <span>·</span>
@@ -6646,10 +7229,10 @@ export default function AdminPortalPage({
                               {pay.status}
                             </span>
                           </div>
-                          <h3 className="text-base font-bold text-[var(--foreground)]">
+                          <h3 className="text-base font-bold text-[var(--foreground)] break-words">
                             {pay.itemTitle} — ${pay.amountUsd} USD
                           </h3>
-                          <p className="text-xs text-[var(--muted-foreground)]">
+                          <p className="text-xs text-[var(--muted-foreground)] break-words">
                             Payer: <strong>{pay.payerName}</strong> ({pay.payerEmail})
                             {pay.paypalTransactionRef
                               ? ` · PayPal Txn ID: ${pay.paypalTransactionRef}`
@@ -6657,7 +7240,7 @@ export default function AdminPortalPage({
                           </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-[var(--border)]/70">
                           {pay.status !== 'Paid · Verified' && (
                             <button
                               type="button"
@@ -6681,7 +7264,7 @@ export default function AdminPortalPage({
                           <button
                             type="button"
                             onClick={() => handleDeletePayment(pay.id)}
-                            className="px-2.5 py-2 text-xs text-red-700 border border-red-200 rounded-xl cursor-pointer"
+                            className="px-2.5 py-2 text-xs text-red-700 border border-red-200 rounded-xl cursor-pointer sm:ml-auto"
                           >
                             Delete
                           </button>
@@ -6704,31 +7287,31 @@ export default function AdminPortalPage({
             {activeTab === 'users' && (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  <div className="rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary)]/5 p-4">
+                  <div className="rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary)]/5 p-3.5 sm:p-4">
                     <div className="text-xs text-[var(--primary)] font-semibold">Live Classes Students</div>
                     <div className="mt-1 text-2xl font-bold text-[var(--primary)] tabular-nums">
                       {liveStudentsList.length}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-[var(--border)] bg-white p-4">
+                  <div className="rounded-2xl border border-[var(--border)] bg-white p-3.5 sm:p-4">
                     <div className="text-xs text-[#8C6218] font-semibold">Recorded Courses</div>
                     <div className="mt-1 text-2xl font-bold text-[#8C6218] tabular-nums">
                       {recordedStudentsList.length}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-[var(--border)] bg-white p-4">
+                  <div className="rounded-2xl border border-[var(--border)] bg-white p-3.5 sm:p-4">
                     <div className="text-xs text-[var(--primary)] font-semibold">Learning App</div>
                     <div className="mt-1 text-2xl font-bold text-[var(--primary)] tabular-nums">
                       {appStudentsList.length}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-[var(--border)] bg-white p-4">
+                  <div className="rounded-2xl border border-[var(--border)] bg-white p-3.5 sm:p-4">
                     <div className="text-xs text-[var(--muted-foreground)]">Teachers</div>
                     <div className="mt-1 text-2xl font-bold text-[#8C6218] tabular-nums">
                       {teachersList.length}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-[var(--border)] bg-white p-4">
+                  <div className="col-span-2 sm:col-span-1 rounded-2xl border border-[var(--border)] bg-white p-3.5 sm:p-4">
                     <div className="text-xs text-[var(--muted-foreground)]">Parents</div>
                     <div className="mt-1 text-2xl font-bold text-[var(--foreground)] tabular-nums">
                       {parentsList.length}
@@ -6738,7 +7321,7 @@ export default function AdminPortalPage({
 
                 <div className="flex flex-col gap-3">
                       <div className="flex flex-col gap-3">
-                        <div className="flex items-center gap-1.5 overflow-x-auto pb-2">
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 gold-scrollbar">
                           {(
                             [
                               { id: 'all', label: `All (${portalUsers.length})` },
@@ -6771,7 +7354,7 @@ export default function AdminPortalPage({
                           ))}
                         </div>
 
-                        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5 min-w-0">
+                        <div className="flex flex-col xl:flex-row xl:items-center gap-2.5 min-w-0">
                           <input
                             type="search"
                             value={userSearchQuery}
@@ -6780,10 +7363,10 @@ export default function AdminPortalPage({
                               setPeoplePage(1);
                             }}
                             placeholder="Search name, email, course..."
-                            className="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-[var(--input)] bg-white w-full lg:w-64 shrink-0"
+                            className="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-[var(--input)] bg-white w-full xl:w-64 shrink-0"
                           />
 
-                          <div className="flex items-center gap-2 overflow-x-auto flex-nowrap min-w-0 flex-1 pb-1.5">
+                          <div className="flex items-center gap-2 overflow-x-auto flex-nowrap min-w-0 flex-1 pb-1.5 gold-scrollbar">
                             <button
                               type="button"
                               onClick={() => setEditingUser(createEmptyUserDraft('teacher'))}
@@ -7383,7 +7966,7 @@ export default function AdminPortalPage({
                     {/* Student Lifecycle Transition Modal (Mark Completed / Mark Left) */}
                     {lifecycleModal && (
                       <div
-                        className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+                        className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
                         role="dialog"
                         aria-modal="true"
                       >
@@ -7397,7 +7980,7 @@ export default function AdminPortalPage({
                               lifecycleModal.completedCourseTitle
                             );
                           }}
-                          className="w-full max-w-md rounded-2xl bg-white border border-[var(--border)] shadow-2xl overflow-hidden"
+                          className="w-full max-w-md my-auto rounded-2xl bg-white border border-[var(--border)] shadow-2xl overflow-hidden"
                         >
                           <div className="bg-[var(--primary)] text-white px-6 py-4 flex items-center justify-between">
                             <div>
@@ -7560,10 +8143,10 @@ export default function AdminPortalPage({
                             return (
                               <div
                                 key={u.id}
-                                className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                                className="p-4 sm:p-5 space-y-3 hover:bg-[#FCFDFC] transition-colors"
                               >
-                                <div className="space-y-1.5 min-w-0">
-                                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                                <div className="space-y-2 min-w-0">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold">
                                     <span className="uppercase text-[#8C6218]">{u.role}</span>
                                     <span aria-hidden="true">·</span>
                                     {u.role === 'student' && studentLifecycle !== 'active' ? (
@@ -7603,7 +8186,7 @@ export default function AdminPortalPage({
                                       </>
                                     )}
                                     <span aria-hidden="true">·</span>
-                                    <span className="text-[var(--muted-foreground)]">
+                                    <span className="text-[var(--muted-foreground)] break-words">
                                       {resolvedLoc.country} ({resolvedLoc.timezone})
                                     </span>
                                   </div>
@@ -7612,29 +8195,29 @@ export default function AdminPortalPage({
                                   {isUserOnline(u.lastSeenAt) && (
                                     <span
                                       title="Currently Online"
-                                      className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200"
+                                      className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200 shrink-0"
                                     />
                                   )}
                                   <button
                                     type="button"
                                     onClick={() => handleImpersonatePortalUser(u)}
                                     title={`Click to open ${u.fullName}'s ${u.role} portal`}
-                                    className="text-base font-bold text-[var(--primary)] hover:text-[var(--primary-deep)] hover:underline text-left cursor-pointer"
+                                    className="text-base font-bold text-[var(--primary)] hover:text-[var(--primary-deep)] hover:underline text-left cursor-pointer break-words"
                                   >
                                     {u.fullName}
                                   </button>
                                   <span className="text-[11px] font-semibold text-[#8C6218]">
-                                    (Click name to open portal ↗)
+                                    (Open portal ↗)
                                   </span>
                                 </div>
 
                                 {/* Created Email & Visible Password Row */}
-                                <div className="flex flex-wrap items-center gap-2 text-xs bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 w-fit max-w-full">
-                                  <span className="font-medium text-[var(--foreground)]">
+                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 w-full sm:w-fit max-w-full">
+                                  <span className="font-medium text-[var(--foreground)] break-all">
                                     Email: <strong>{u.email}</strong>
                                   </span>
-                                  <span className="text-[var(--border)]">|</span>
-                                  <span className="font-medium text-[var(--foreground)]">
+                                  <span className="hidden sm:inline text-[var(--border)]">|</span>
+                                  <span className="font-medium text-[var(--foreground)] break-all">
                                     Password:{' '}
                                     <strong className="font-mono">
                                       {u.visiblePassword
@@ -7829,12 +8412,13 @@ export default function AdminPortalPage({
                                 </div>
                               </div>
 
-                              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              <div className="pt-3 border-t border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                 {u.role === 'teacher' && (
                                   <button
                                     type="button"
                                     onClick={() => setScheduleTeacherModalUser(u)}
-                                    className="px-2.5 py-1.5 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-deep)] rounded-lg cursor-pointer whitespace-nowrap"
+                                    className="px-3 py-1.5 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-deep)] rounded-lg cursor-pointer whitespace-nowrap"
                                   >
                                     24h Schedule
                                   </button>
@@ -7844,7 +8428,7 @@ export default function AdminPortalPage({
                                     <button
                                       type="button"
                                       onClick={() => setStudentRecordModalUser(u)}
-                                      className="px-2.5 py-1.5 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-deep)] rounded-lg cursor-pointer whitespace-nowrap"
+                                      className="px-3 py-1.5 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-deep)] rounded-lg cursor-pointer whitespace-nowrap"
                                     >
                                       Full Record
                                     </button>
@@ -7862,7 +8446,7 @@ export default function AdminPortalPage({
                                               courseTitle: u.courseTitle || 'Quran Reading with Tajweed',
                                             });
                                           }}
-                                          className="px-2.5 py-1.5 text-xs font-semibold text-[#8C6218] bg-[#FFF5DF] hover:bg-[#F5E7C3] rounded-lg cursor-pointer whitespace-nowrap"
+                                          className="px-3 py-1.5 text-xs font-semibold text-[#8C6218] bg-[#FFF5DF] hover:bg-[#F5E7C3] rounded-lg cursor-pointer whitespace-nowrap"
                                         >
                                           + Schedule
                                         </button>
@@ -7876,7 +8460,7 @@ export default function AdminPortalPage({
                                               completedCourseTitle: u.courseTitle || '',
                                             })
                                           }
-                                          className="px-2.5 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg cursor-pointer whitespace-nowrap"
+                                          className="px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg cursor-pointer whitespace-nowrap"
                                         >
                                           Completed
                                         </button>
@@ -7890,7 +8474,7 @@ export default function AdminPortalPage({
                                               completedCourseTitle: u.courseTitle || '',
                                             })
                                           }
-                                          className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap"
+                                          className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap"
                                         >
                                           Left
                                         </button>
@@ -7905,13 +8489,15 @@ export default function AdminPortalPage({
                                             'Re-activated in live classes'
                                           )
                                         }
-                                        className="px-2.5 py-1.5 text-xs font-semibold text-[var(--primary)] bg-[var(--primary-tint)] border border-[var(--primary)]/30 hover:bg-[var(--primary)] hover:text-white rounded-lg cursor-pointer whitespace-nowrap"
+                                        className="px-3 py-1.5 text-xs font-semibold text-[var(--primary)] bg-[var(--primary-tint)] border border-[var(--primary)]/30 hover:bg-[var(--primary)] hover:text-white rounded-lg cursor-pointer whitespace-nowrap"
                                       >
                                         Re-Activate Live
                                       </button>
                                     )}
                                   </>
                                 )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -7971,25 +8557,26 @@ export default function AdminPortalPage({
                                       customPermissions: u.customPermissions,
                                     })
                                   }
-                                  className="px-2.5 py-1.5 text-xs font-semibold text-[var(--primary)] border border-[var(--primary)]/30 rounded-lg cursor-pointer"
+                                  className="px-3 py-1.5 text-xs font-semibold text-[var(--primary)] border border-[var(--primary)]/30 hover:bg-[var(--primary-tint)] rounded-lg cursor-pointer"
                                 >
                                   Edit
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleToggleUserActive(u)}
-                                  className="px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] border border-[var(--border)] rounded-lg cursor-pointer"
+                                  className="px-3 py-1.5 text-xs font-medium text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--secondary)] rounded-lg cursor-pointer"
                                 >
                                   {u.active ? 'Pause' : 'Activate'}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeletePortalUser(u.id)}
-                                  className="px-2 py-1.5 text-xs text-red-700 border border-red-200 rounded-lg cursor-pointer"
+                                  className="px-2.5 py-1.5 text-xs text-red-700 border border-red-200 hover:bg-red-50 rounded-lg cursor-pointer"
                                   aria-label={`Delete ${u.fullName}`}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
+                                </div>
                               </div>
                             </div>
                           );
@@ -9084,9 +9671,9 @@ export default function AdminPortalPage({
                                   )}`
                                 : null;
                             return (
-                              <div key={inv.id} className="py-3.5 space-y-2">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div>
+                              <div key={inv.id} className="py-4 space-y-2.5">
+                                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                                  <div className="min-w-0 space-y-0.5">
                                     <div className="flex flex-wrap items-center gap-2 text-xs">
                                       <span className="font-bold text-[#8C6218] tabular-nums">
                                         {inv.invoiceNumber}
@@ -9106,15 +9693,15 @@ export default function AdminPortalPage({
                                         {inv.status}
                                       </span>
                                     </div>
-                                    <p className="text-sm font-bold text-[var(--foreground)] mt-0.5 tabular-nums">
+                                    <p className="text-sm font-bold text-[var(--foreground)] mt-0.5 tabular-nums break-words">
                                       {inv.studentName} — {displayAmount}
                                     </p>
-                                    <p className="text-xs text-[var(--muted-foreground)]">
+                                    <p className="text-xs text-[var(--muted-foreground)] break-words">
                                       To: {inv.recipientName} ({inv.recipientEmail})
                                     </p>
                                   </div>
 
-                                  <div className="flex flex-wrap items-center gap-1.5">
+                                  <div className="flex flex-wrap items-center gap-1.5 pt-1 sm:pt-0">
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -9240,10 +9827,10 @@ export default function AdminPortalPage({
             {/* TAB 8: WEEKLY & MONTHLY PROGRESS REPORTS -> PARENT PORTAL */}
             {activeTab === 'reports' && (
               <>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 <form
                   onSubmit={handleCreateProgressReport}
-                  className="lg:col-span-5 rounded-2xl border border-[#C28E2B]/40 bg-white p-6 space-y-4"
+                  className="xl:col-span-5 rounded-2xl border border-[#C28E2B]/40 bg-white p-6 space-y-4"
                 >
                   <div>
                     <p className="text-xs font-semibold text-[#8C6218]">
@@ -9408,7 +9995,7 @@ export default function AdminPortalPage({
                   )}
                 </form>
 
-                <div className="lg:col-span-7 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-4">
+                <div className="xl:col-span-7 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-4">
                   <h2 className="text-lg font-bold text-[var(--foreground)]">
                     Sent Progress Reports Archive ({progressReports.length})
                   </h2>
@@ -10721,10 +11308,10 @@ export default function AdminPortalPage({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                   <form
                     onSubmit={handleCreateCustomPage}
-                    className="lg:col-span-5 rounded-2xl border border-[#C28E2B]/40 bg-white p-6 space-y-3"
+                    className="xl:col-span-5 rounded-2xl border border-[#C28E2B]/40 bg-white p-6 space-y-3"
                   >
                     <h3 className="text-lg font-bold text-[var(--foreground)]">
                       Publish New Custom Page
@@ -10828,7 +11415,7 @@ export default function AdminPortalPage({
                     </button>
                   </form>
 
-                  <div className="lg:col-span-7 space-y-3">
+                  <div className="xl:col-span-7 space-y-3">
                     <h3 className="text-lg font-bold text-[var(--foreground)]">
                       Custom Website Pages ({customPages.length})
                     </h3>
@@ -10905,7 +11492,7 @@ export default function AdminPortalPage({
                       Staff portals are separated strictly by role. Teacher salary PKR figures, invoices &amp; fee management belong exclusively to Admin &amp; Accountant portals.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -11009,8 +11596,8 @@ export default function AdminPortalPage({
             {/* TAB: NOTIFICATIONS, SUPERVISION & MESSAGES INBOX */}
             {activeTab === 'notifications' && (
               <div className="space-y-6">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <div className="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-white p-5 space-y-3">
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                  <div className="xl:col-span-5 rounded-2xl border border-[var(--border)] bg-white p-5 space-y-3">
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
                       <h2 className="text-base font-bold text-[var(--foreground)]">
                         System Alerts ({notifications.length})
@@ -11082,7 +11669,7 @@ export default function AdminPortalPage({
                     )}
                   </div>
 
-                  <div className="lg:col-span-7 space-y-4">
+                  <div className="xl:col-span-7 space-y-4">
                     <div className="rounded-2xl border border-[var(--border)] bg-white p-5 space-y-4">
                       <h2 className="text-base font-bold text-[var(--foreground)]">
                         Parent Messages &amp; Inquiries ({parentMessages.length})
@@ -11182,8 +11769,8 @@ export default function AdminPortalPage({
                 </div>
 
                 {/* Staff Supervision & Duty Reminders + Direct Teacher-Student-Parent Chat Oversight */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <div className="lg:col-span-6 rounded-2xl border border-[#C28E2B]/40 bg-white p-5 space-y-4">
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                  <div className="xl:col-span-6 rounded-2xl border border-[#C28E2B]/40 bg-white p-5 space-y-4">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wider text-[#8C6218]">
                         Academic Accountability &amp; Presence
@@ -11294,7 +11881,7 @@ export default function AdminPortalPage({
                     )}
                   </div>
 
-                  <div className="lg:col-span-6 rounded-2xl border border-[var(--border)] bg-white p-5 space-y-4">
+                  <div className="xl:col-span-6 rounded-2xl border border-[var(--border)] bg-white p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-bold uppercase tracking-wider text-[#8C6218]">
@@ -11620,7 +12207,7 @@ export default function AdminPortalPage({
 
                   {/* Section 1: Live Virtual Classrooms */}
                   {liveRooms.length > 0 && (
-                    <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/40 p-5 space-y-3">
+                    <div id="admin-vc-live" className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/40 p-5 space-y-3 scroll-mt-16">
                       <button
                         type="button"
                         onClick={() =>
@@ -11696,7 +12283,7 @@ export default function AdminPortalPage({
                   )}
 
                   {/* Section 2: Meeting Link Generator (Collapsible) */}
-                  <div className="rounded-2xl border border-[#C28E2B]/40 bg-white p-5 sm:p-6 space-y-4 shadow-xs">
+                  <div id="admin-vc-generator" className="rounded-2xl border border-[#C28E2B]/40 bg-white p-5 sm:p-6 space-y-4 shadow-xs scroll-mt-16">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <button
                         type="button"
@@ -11866,7 +12453,7 @@ export default function AdminPortalPage({
                   </div>
 
                   {/* Section 3: Merged Schedule & Live Classes Monitor (Collapsible) */}
-                  <div className="rounded-2xl border border-[var(--border)] bg-white p-5 space-y-4">
+                  <div id="admin-vc-monitor" className="rounded-2xl border border-[var(--border)] bg-white p-5 space-y-4 scroll-mt-16">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <button
                         type="button"
@@ -11896,7 +12483,7 @@ export default function AdminPortalPage({
                       </button>
 
                       {vcSectionsOpen.monitor && (
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
                           <button
                             type="button"
                             onClick={() => setMonitorDate(todayIso)}
@@ -11923,9 +12510,9 @@ export default function AdminPortalPage({
                             type="date"
                             value={monitorDate}
                             onChange={(e) => setMonitorDate(e.target.value)}
-                            className="px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--input)] bg-[var(--background)] tabular-nums"
+                            className="w-full sm:w-auto px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--input)] bg-[var(--background)] tabular-nums"
                           />
-                          <div className="w-48">
+                          <div className="w-full sm:w-48">
                             <SearchableSelect
                               ariaLabel="Filter by Teacher"
                               value={monitorTeacherId}
@@ -11940,7 +12527,7 @@ export default function AdminPortalPage({
                               ]}
                             />
                           </div>
-                          <div className="w-40">
+                          <div className="w-full sm:w-40">
                             <SearchableSelect
                               ariaLabel="Filter Class Status"
                               value={monitorStatus}
@@ -12038,7 +12625,7 @@ export default function AdminPortalPage({
                                         · {row.teacherWeekday}, {row.teacherDateLabel}
                                       </span>
                                     </p>
-                                    <p className="text-[10px] text-[var(--muted-foreground)] truncate">
+                                    <p className="text-[10px] text-[var(--muted-foreground)] break-words">
                                       {row.teacherTzLabel}
                                     </p>
                                   </div>
@@ -12053,7 +12640,7 @@ export default function AdminPortalPage({
                                         · {row.studentWeekday}, {row.studentDateLabel}
                                       </span>
                                     </p>
-                                    <p className="text-[10px] text-[var(--muted-foreground)] truncate">
+                                    <p className="text-[10px] text-[var(--muted-foreground)] break-words">
                                       {row.timezoneLabel}
                                     </p>
                                   </div>
@@ -12127,7 +12714,7 @@ export default function AdminPortalPage({
 
                   {/* Section 4: Teachers Personal Open Rooms (Collapsible) */}
                   {teachersWithOpenRooms.length > 0 && (
-                    <div className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4">
+                    <div id="admin-vc-teacherRooms" className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4 scroll-mt-16">
                       <button
                         type="button"
                         onClick={() =>
@@ -12167,7 +12754,7 @@ export default function AdminPortalPage({
                                   {t.fullName}
                                   {t.specialty ? ` · ${t.specialty}` : ''}
                                 </p>
-                                <p className="text-xs text-[var(--muted-foreground)] font-mono truncate">
+                                <p className="text-xs text-[var(--muted-foreground)] font-mono break-all">
                                   {buildShareableClassroomUrl(t.personalMeetingCode!)}
                                 </p>
                               </div>
@@ -12210,7 +12797,7 @@ export default function AdminPortalPage({
 
                   {/* Section 5: Custom Rooms (Collapsible) */}
                   {virtualRooms.length > 0 && (
-                    <div className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4">
+                    <div id="admin-vc-customRooms" className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4 scroll-mt-16">
                       <button
                         type="button"
                         onClick={() =>
@@ -12300,7 +12887,7 @@ export default function AdminPortalPage({
                   )}
 
                   {/* Section 6: Student Permanent Classroom Links (Collapsible) */}
-                  <div className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4">
+                  <div id="admin-vc-studentLinks" className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4 scroll-mt-16">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <button
                         type="button"
@@ -12364,7 +12951,7 @@ export default function AdminPortalPage({
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-xs text-[var(--muted-foreground)] font-mono truncate">
+                                <p className="text-xs text-[var(--muted-foreground)] font-mono break-all">
                                   {rc ? buildShareableClassroomUrl(rc) : 'Pending room code'}
                                 </p>
                               </div>
@@ -12417,20 +13004,21 @@ export default function AdminPortalPage({
             )}
           </>
         )}
-          </div>
-        </div>
+            </PortalWorkspaceLayout>
+          );
+        })()}
       </div>
 
       {/* GLOBAL IN-PLACE POPUP MODALS (Accessible from any Admin tab without switching sections) */}
       {editingUser && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleSavePortalUser}
-            className="w-full max-w-3xl my-6 rounded-2xl border border-[var(--border)] bg-white p-6 sm:p-8 space-y-5 shadow-2xl"
+            className="w-full max-w-3xl my-2 sm:my-6 rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-8 space-y-5 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
               <div>
@@ -13443,11 +14031,11 @@ export default function AdminPortalPage({
 
       {scheduleTeacherModalUser && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-4xl my-6 rounded-2xl border-2 border-[#C28E2B] bg-white p-6 space-y-4 shadow-2xl">
+          <div className="w-full max-w-4xl my-2 sm:my-6 rounded-2xl border-2 border-[#C28E2B] bg-white p-4 sm:p-6 space-y-4 shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#8C6218]">
@@ -13501,11 +14089,11 @@ export default function AdminPortalPage({
         const stTeacher = teachersList.find((t) => t.id === st.assignedTeacherId);
         return (
           <div
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
             role="dialog"
             aria-modal="true"
           >
-            <div className="w-full max-w-4xl my-6 rounded-2xl border-2 border-[var(--primary)] bg-white p-6 space-y-5 shadow-2xl">
+            <div className="w-full max-w-4xl my-2 sm:my-6 rounded-2xl border-2 border-[var(--primary)] bg-white p-4 sm:p-6 space-y-5 shadow-2xl">
               <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border)]">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#8C6218]">
@@ -13728,13 +14316,13 @@ export default function AdminPortalPage({
 
       {editingSchedule && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleSaveSchedule}
-            className="w-full max-w-2xl my-6 rounded-2xl border border-[var(--border)] bg-white p-6 sm:p-8 space-y-5 shadow-2xl"
+            className="w-full max-w-2xl my-2 sm:my-6 rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-8 space-y-5 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
               <h2 className="text-xl font-bold text-[var(--foreground)]">
@@ -14254,7 +14842,7 @@ export default function AdminPortalPage({
       {/* IN-PLACE STACKED INVOICE / PROGRESS REPORT MODAL (Preserves Active Tab & Scroll Position) */}
       {stackedActionModal && (
         <div
-          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
@@ -14263,7 +14851,7 @@ export default function AdminPortalPage({
             }
           }}
         >
-          <div className="w-full max-w-3xl my-6 rounded-2xl border-2 border-[#C28E2B] bg-white p-5 sm:p-6 space-y-5 shadow-2xl">
+          <div className="w-full max-w-3xl my-2 sm:my-6 rounded-2xl border-2 border-[#C28E2B] bg-white p-4 sm:p-6 space-y-5 shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[var(--border)]">
               <div className="flex items-center gap-2.5">
                 {stackedActionModal.returnToStudent && (

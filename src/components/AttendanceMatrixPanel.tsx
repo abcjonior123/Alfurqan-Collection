@@ -362,7 +362,7 @@ export default function AttendanceMatrixPanel({
                 <table className="w-full text-xs border-collapse min-w-[1440px]">
                   <thead>
                     <tr className="bg-[var(--secondary)] text-[var(--foreground)] border-b border-[var(--border)]">
-                      <th className="sticky left-0 z-10 bg-[var(--secondary)] text-left px-3 py-2.5 font-bold min-w-[205px] border-r border-[var(--border)]">
+                      <th className="sticky left-0 z-10 bg-[var(--secondary)] text-left px-2.5 sm:px-3 py-2.5 font-bold min-w-[130px] sm:min-w-[200px] border-r border-[var(--border)]">
                         Student / Schedule
                       </th>
                       {monthDays.map((d) => (
@@ -396,21 +396,21 @@ export default function AttendanceMatrixPanel({
                       let totalWithTeacherMinutes = 0;
                       return (
                         <tr key={st.id} className="hover:bg-[var(--background)]/60">
-                          <td className="sticky left-0 z-10 bg-white px-3 py-2 border-r border-[var(--border)]">
+                          <td className="sticky left-0 z-10 bg-white px-2.5 sm:px-3 py-2 border-r border-[var(--border)] max-w-[140px] sm:max-w-[210px]">
                             {onSelectStudent ? (
                               <button
                                 type="button"
                                 onClick={() => onSelectStudent(st)}
-                                className="font-bold text-[var(--primary)] hover:underline text-left cursor-pointer"
+                                className="font-bold text-[var(--primary)] hover:underline text-left cursor-pointer break-words"
                               >
                                 {st.fullName}
                               </button>
                             ) : (
-                              <span className="font-bold text-[var(--foreground)]">
+                              <span className="font-bold text-[var(--foreground)] break-words">
                                 {st.fullName}
                               </span>
                             )}
-                            <p className="text-[10px] text-[var(--muted-foreground)] truncate max-w-[195px]">
+                            <p className="text-[10px] text-[var(--muted-foreground)] truncate max-w-[125px] sm:max-w-[195px]">
                               {st.isFlexibleSchedule
                                 ? 'Flexible Schedule'
                                 : regSch
@@ -725,7 +725,7 @@ export default function AttendanceMatrixPanel({
                 <table className="w-full text-xs border-collapse min-w-[920px]">
                   <thead>
                     <tr className="bg-[var(--secondary)] border-b border-[var(--border)]">
-                      <th className="sticky left-0 z-10 bg-[var(--secondary)] text-left px-3 py-2.5 font-bold min-w-[190px] border-r border-[var(--border)]">
+                      <th className="sticky left-0 z-10 bg-[var(--secondary)] text-left px-2.5 sm:px-3 py-2.5 font-bold min-w-[130px] sm:min-w-[190px] border-r border-[var(--border)]">
                         Student
                       </th>
                       {SHORT_MONTHS.map((mLabel) => (
@@ -748,7 +748,7 @@ export default function AttendanceMatrixPanel({
                       const currentMonthKey = todayIso.slice(0, 7);
                       return (
                         <tr key={st.id} className="hover:bg-[var(--background)]/60">
-                          <td className="sticky left-0 z-10 bg-white px-3 py-2.5 font-bold text-[var(--foreground)] border-r border-[var(--border)]">
+                          <td className="sticky left-0 z-10 bg-white px-2.5 sm:px-3 py-2.5 font-bold text-[var(--foreground)] border-r border-[var(--border)] max-w-[140px] sm:max-w-[200px] break-words">
                             {st.fullName}
                           </td>
                           {SHORT_MONTHS.map((mLabel, mIdx) => {

@@ -183,11 +183,25 @@ import {
   startLiveClassAiSession,
 } from './server/liveClassReportAgent.ts';
 
+import {
+  getLinkedParentIdsForStudent,
+  getSubscriptionsForUser,
+  getVapidPublicKey,
+  notifySupervisorsPush,
+  removePushSubscription,
+  sendWebPushToRecipients,
+  startPushReminderScheduler,
+  upsertPushSubscription,
+} from './server/pushNotifications.ts';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+process.stdout?.on?.('error', () => {});
+process.stderr?.on?.('error', () => {});
+
 const IS_PROD = process.env.NODE_ENV === 'production';
+const PORT = IS_PROD ? Number(process.env.PORT) || 3000 : 3000;
 
 let activeClassroomIo: ReturnType<typeof attachClassroomSocketServer> | null = null;
 
@@ -11440,6 +11454,14 @@ async function startServer() {
       }
 
       writeDatabase(db);
+      void notifySupervisorsPush({
+        title: `New Parent Inquiry: ${subject}`,
+        body: `${caller.fullName}${targetStudent ? ` (${targetStudent.fullName})` : ''}: ${message.slice(0, 110)}`,
+        url: coordinatorId ? '/#coordinator' : '/#admin',
+        tag: `parent-msg-${newMsg.id}`,
+        coordinatorId,
+        managerId: targetStudent?.assignedManagerId,
+      });
       res.status(201).json({ ok: true, parentMessage: newMsg });
     }
   );
@@ -14928,6 +14950,14 @@ async function startServer() {
     }
 
     writeDatabase(db);
+    void notifySupervisorsPush({
+      title: `Pending Support Ticket: ${topic}`,
+      body: `${caller.fullName} (${caller.role}): "${subject}"`,
+      url: targetStudent?.assignedCoordinatorId ? '/#coordinator' : '/#admin',
+      tag: `support-ticket-${ticket.id}`,
+      coordinatorId: targetStudent?.assignedCoordinatorId,
+      managerId: targetStudent?.assignedManagerId,
+    });
     res.status(201).json({ ok: true, ticket });
   });
 
@@ -16929,6 +16959,149 @@ async function startServer() {
     });
   });
 
+  // -------------------------------------------------------------------------
+  // PWA MANIFEST.JSON ALIAS & WEB PUSH SUBSCRIPTION ENDPOINTS (VAPID)
+  // -------------------------------------------------------------------------
+  app.get('/manifest.json', (_req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.json({
+      id: '/',
+      name: 'Al-Furqan Academy Portal',
+      short_name: 'Alfurqan',
+      description:
+        'Al-Furqan Academy Student, Parent, Teacher & Admin Portal with Live 1-on-1 Virtual Classroom & Class Reminders.',
+      theme_color: '#0B3B2E',
+      background_color: '#0B3B2E',
+      display: 'standalone',
+      orientation: 'any',
+      start_url: '/#portal',
+      scope: '/',
+      categories: ['education', 'productivity'],
+      icons: [
+        { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        {
+          src: '/pwa-maskable-512x512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'maskable',
+        },
+      ],
+    });
+  });
+
+  const resolveAnyPushCaller = (
+    req: Request
+  ): { userId: string; role: 'admin' | PortalRole; userName: string } | null => {
+    const authHeader = req.headers.authorization || '';
+    if (!authHeader.startsWith('Bearer ')) return null;
+    const session = verifySessionToken(authHeader.slice(7).trim());
+    if (!session) return null;
+    if (session.role === 'admin') {
+      return { userId: 'admin', role: 'admin', userName: 'Academy Administrator' };
+    }
+    const db = readDatabase();
+    const user = db.portalUsers.find(
+      (u) => u.id === session.userId && u.role === session.role && u.active
+    );
+    if (!user) return null;
+    return { userId: user.id, role: user.role, userName: user.fullName };
+  };
+
+  app.get('/api/push/vapid-public-key', (_req: Request, res: Response) => {
+    res.json({ ok: true, publicKey: getVapidPublicKey() });
+  });
+
+  app.get('/api/push/status', (req: Request, res: Response) => {
+    const caller = resolveAnyPushCaller(req);
+    if (!caller) {
+      res.status(401).json({ ok: false, error: 'Authentication required.' });
+      return;
+    }
+    const subs = getSubscriptionsForUser(caller.userId, caller.role);
+    res.json({
+      ok: true,
+      deviceCount: subs.length,
+      subscribedEndpoints: subs.map((s) => s.endpoint),
+    });
+  });
+
+  app.post('/api/push/subscribe', (req: Request, res: Response) => {
+    const caller = resolveAnyPushCaller(req);
+    if (!caller) {
+      res.status(401).json({ ok: false, error: 'Authentication required to enable alerts.' });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const rawSub = (body.subscription ?? body) as Record<string, unknown>;
+    const endpoint = typeof rawSub.endpoint === 'string' ? rawSub.endpoint.trim() : '';
+    const keysObj =
+      rawSub.keys && typeof rawSub.keys === 'object'
+        ? (rawSub.keys as Record<string, unknown>)
+        : {};
+    const p256dh = typeof keysObj.p256dh === 'string' ? keysObj.p256dh.trim() : '';
+    const auth = typeof keysObj.auth === 'string' ? keysObj.auth.trim() : '';
+
+    if (!endpoint.startsWith('https://') || !p256dh || !auth) {
+      res.status(400).json({ ok: false, error: 'Invalid PushSubscription payload.' });
+      return;
+    }
+
+    const saved = upsertPushSubscription({
+      userId: caller.userId,
+      role: caller.role,
+      userName: caller.userName,
+      endpoint: endpoint.slice(0, 1200),
+      keys: { p256dh: p256dh.slice(0, 400), auth: auth.slice(0, 200) },
+      deviceLabel: sanitizeText(body.deviceLabel, 80) || undefined,
+      userAgent: sanitizeText(req.headers['user-agent'], 200) || undefined,
+    });
+    res.json({ ok: true, subscriptionId: saved.id });
+  });
+
+  app.post('/api/push/unsubscribe', (req: Request, res: Response) => {
+    const caller = resolveAnyPushCaller(req);
+    if (!caller) {
+      res.status(401).json({ ok: false, error: 'Authentication required.' });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const endpoint = typeof body.endpoint === 'string' ? body.endpoint.trim() : '';
+    if (!endpoint) {
+      res.status(400).json({ ok: false, error: 'Endpoint is required.' });
+      return;
+    }
+    const removed = removePushSubscription({ endpoint, userId: caller.userId });
+    res.json({ ok: true, removed });
+  });
+
+  app.post('/api/push/test', async (req: Request, res: Response) => {
+    const caller = resolveAnyPushCaller(req);
+    if (!caller) {
+      res.status(401).json({ ok: false, error: 'Authentication required.' });
+      return;
+    }
+    const targetUrl =
+      caller.role === 'admin'
+        ? '/#admin'
+        : caller.role === 'manager' || caller.role === 'coordinator' || caller.role === 'accountant'
+          ? `/#${caller.role}`
+          : '/#portal';
+    const result = await sendWebPushToRecipients({
+      userIds: [caller.userId],
+      payload: {
+        title: 'Al-Furqan Academy Alerts Active',
+        body: `Assalamu Alaikum ${caller.userName}! Push reminders & native mobile bar notifications are active for your ${caller.role} account.`,
+        url: targetUrl,
+        tag: `afq-test-${caller.userId}`,
+        renotify: true,
+        actions: [{ action: 'open-portal', title: 'Open Portal' }],
+        actionUrls: { 'open-portal': targetUrl },
+      },
+    });
+    res.json({ ok: true, ...result });
+  });
+
   const httpServer = createHttpServer(app);
   const verifyClassroomToken = (token?: string): VerifiedClassroomSession => {
     if (!token || !token.trim()) {
@@ -17004,7 +17177,32 @@ async function startServer() {
             kind: 'teacher-joined',
           },
         });
+        const classroomUrl = `/#classroom/${encodeURIComponent(info.roomCode)}`;
+        const familyIds = Array.from(
+          new Set([targetStudentId, ...getLinkedParentIdsForStudent(db, targetStudentId)])
+        );
+        void sendWebPushToRecipients({
+          userIds: familyIds,
+          payload: {
+            title: `Teacher Live Now: ${info.fullName}`,
+            body: `${info.fullName} entered classroom ${info.roomCode}. Tap Join Class to enter immediately.`,
+            url: classroomUrl,
+            roomCode: info.roomCode,
+            tag: `teacher-checkin-${info.roomCode}`,
+            renotify: true,
+            actions: [{ action: 'join-class', title: 'Join Class' }],
+            actionUrls: { 'join-class': classroomUrl },
+          },
+        });
       }
+      void notifySupervisorsPush({
+        title: `Teacher Check-In: ${info.fullName}`,
+        body: `${info.fullName} started live classroom ${info.roomCode}${studentByRoom ? ` with ${studentByRoom.fullName}` : ''}.`,
+        url: '/#coordinator',
+        tag: `sup-teacher-checkin-${info.userId}-${info.roomCode}`,
+        coordinatorId: studentByRoom?.assignedCoordinatorId,
+        managerId: studentByRoom?.assignedManagerId,
+      });
     },
     onParticipantJoined: (info) => {
       const db = readDatabase();
@@ -17035,18 +17233,41 @@ async function startServer() {
           (customRoom?.studentId ? db.portalUsers.find((u) => u.id === customRoom.studentId) : undefined);
         const notifyTeacherId =
           customRoom?.teacherId || teacherPersonal?.id || studentObj?.assignedTeacherId;
+        const classroomUrl = `/#classroom/${encodeURIComponent(info.roomCode)}`;
+        const studentDisplay = studentObj?.fullName || info.name;
         if (notifyTeacherId) {
           emitPortalLiveAlert(activeClassroomIo, {
             userIds: [notifyTeacherId],
             payload: {
-              title: `Student Joined Class: ${studentObj?.fullName || info.name}`,
-              message: `${studentObj?.fullName || info.name} entered classroom ${info.roomCode}.`,
+              title: `Student Joined Class: ${studentDisplay}`,
+              message: `${studentDisplay} entered classroom ${info.roomCode}.`,
               roomCode: info.roomCode,
               category: 'classroom',
               kind: 'student-joined',
             },
           });
+          void sendWebPushToRecipients({
+            userIds: [notifyTeacherId],
+            payload: {
+              title: `Student Waiting in Class: ${studentDisplay}`,
+              body: `${studentDisplay} joined classroom ${info.roomCode}.`,
+              url: classroomUrl,
+              roomCode: info.roomCode,
+              tag: `student-checkin-${info.roomCode}`,
+              renotify: true,
+              actions: [{ action: 'join-class', title: 'Join Classroom' }],
+              actionUrls: { 'join-class': classroomUrl },
+            },
+          });
         }
+        void notifySupervisorsPush({
+          title: `Live Attendance: ${studentDisplay}`,
+          body: `${studentDisplay} joined live classroom ${info.roomCode}. Auto-attendance status updated.`,
+          url: '/#coordinator',
+          tag: `sup-stu-att-${studentObj?.id || info.roomCode}`,
+          coordinatorId: studentObj?.assignedCoordinatorId,
+          managerId: studentObj?.assignedManagerId,
+        });
       }
     },
     onParticipantLeft: (info) => {
@@ -17245,6 +17466,7 @@ async function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`${ACADEMY_BRAND_NAME} server running on http://0.0.0.0:${PORT}`);
+    startPushReminderScheduler(() => activeClassroomIo);
   });
 }
 

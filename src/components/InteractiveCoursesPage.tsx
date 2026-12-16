@@ -975,9 +975,9 @@ export default function InteractiveCoursesPage({
         role="dialog"
         aria-modal="true"
         aria-labelledby="sub-popup-title"
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
+        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-start justify-center p-0 sm:p-4 overflow-y-auto"
       >
-        <div className="w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl border border-[#C28E2B]/50 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl border border-[#C28E2B]/50 shadow-2xl max-h-[92dvh] overflow-y-auto sm:my-auto">
           <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md px-5 sm:px-6 pt-3 pb-4 border-b border-[var(--border)]">
             <div className="w-10 h-1.5 bg-[#D1D5DB] rounded-full mx-auto mb-3 sm:hidden" />
             <div className="flex items-start justify-between gap-3">
@@ -1251,9 +1251,9 @@ export default function InteractiveCoursesPage({
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-start justify-center p-0 sm:p-4 overflow-y-auto"
       >
-        <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl border border-[#C28E2B]/50 p-6 space-y-4 shadow-2xl">
+        <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl border border-[#C28E2B]/50 p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto sm:my-auto">
           <div className="w-10 h-1.5 bg-[#D1D5DB] rounded-full mx-auto sm:hidden" />
           <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
             <h2 id="auth-modal-title" className="text-lg font-bold text-[var(--foreground)]">
@@ -2620,13 +2620,13 @@ export default function InteractiveCoursesPage({
         {/* Clean Sticky Bottom Navigation / Continue Bar (Aligned with Hybrid Container) */}
         {!lessonCompletedBanner && (
           <footer className="sticky bottom-0 z-20 bg-white/95 backdrop-blur-md border-t border-[#E8E6DF]">
-            <div className="max-w-[640px] lg:max-w-6xl mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
-              <div className="flex items-center justify-between gap-3">
+            <div className="max-w-[640px] lg:max-w-6xl mx-auto px-4 sm:px-6 py-2 sm:py-2.5">
+              <div className="flex items-center justify-between gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   disabled={stepIndex === 0}
                   onClick={() => goToLessonPage(Math.max(0, stepIndex - 1))}
-                  className="min-h-[44px] sm:min-h-[48px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold rounded-2xl border border-[#E5E7EB] bg-white text-[var(--foreground)] disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
+                  className="min-h-[42px] sm:min-h-[46px] inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 text-xs sm:text-sm font-semibold rounded-2xl border border-[#E5E7EB] bg-white text-[var(--foreground)] disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Previous</span>
@@ -2645,7 +2645,7 @@ export default function InteractiveCoursesPage({
                     type="button"
                     disabled={activeQuizLocked}
                     onClick={() => goToLessonPage(stepIndex + 1)}
-                    className="flex-1 sm:flex-none sm:min-w-[240px] min-h-[44px] sm:min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-2 text-sm font-bold rounded-2xl text-white bg-[#1E3A5F] hover:bg-[var(--primary)] disabled:bg-[#D1D5DB] disabled:text-white/90 disabled:cursor-not-allowed cursor-pointer shadow-xs transition-colors whitespace-nowrap"
+                    className="flex-1 sm:flex-none sm:min-w-[200px] min-h-[42px] sm:min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-bold rounded-2xl text-white bg-[#1E3A5F] hover:bg-[var(--primary)] disabled:bg-[#D1D5DB] disabled:text-white/90 disabled:cursor-not-allowed cursor-pointer shadow-xs transition-colors whitespace-nowrap"
                   >
                     <span>
                       {stepIndex === cardsLen - 1 && quizLen > 0
@@ -2659,7 +2659,7 @@ export default function InteractiveCoursesPage({
                     type="button"
                     disabled={activeQuizLocked}
                     onClick={() => handleCompleteLesson(activeLesson)}
-                    className="flex-1 sm:flex-none sm:min-w-[260px] min-h-[44px] sm:min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-2 text-sm font-bold rounded-2xl text-white bg-[var(--primary)] hover:bg-[var(--primary-deep)] disabled:bg-[#D1D5DB] disabled:text-white/90 disabled:cursor-not-allowed cursor-pointer shadow-xs transition-colors whitespace-nowrap"
+                    className="flex-1 sm:flex-none sm:min-w-[220px] min-h-[42px] sm:min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-bold rounded-2xl text-white bg-[var(--primary)] hover:bg-[var(--primary-deep)] disabled:bg-[#D1D5DB] disabled:text-white/90 disabled:cursor-not-allowed cursor-pointer shadow-xs transition-colors whitespace-nowrap"
                   >
                     <Award className="w-4 h-4 text-[#F5D68E]" />
                     <span>Complete Level (+{activeLesson.xpReward} XP)</span>
@@ -2752,7 +2752,7 @@ export default function InteractiveCoursesPage({
               <span>Back to Learning App</span>
             </button>
 
-            <span className="text-xs sm:text-sm font-bold text-[var(--foreground)] truncate max-w-[160px] sm:max-w-md">
+            <span className="text-xs sm:text-sm font-bold text-[var(--foreground)] flex-1 min-w-0 text-center truncate px-2">
               {displayedCourse.title}
             </span>
 

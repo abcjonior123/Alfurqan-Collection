@@ -1,45 +1,95 @@
 import {
   ArrowLeft,
   ChevronRight,
+  Globe,
+  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  RefreshCw,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
-
-export interface PortalSubMenuItem {
-  key: string;
-  label: string;
-  icon: LucideIcon;
-  badge?: number | string;
-  onSelect: () => void;
-}
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 export interface PortalMenuNode {
   id: string;
   label: string;
   icon: LucideIcon;
   badge?: number | string;
+  /** Optional subtle group heading rendered above this item inside a menu level */
+  groupLabel?: string;
   selectKey?: string;
   onSelect?: () => void;
-  children?: PortalSubMenuItem[];
+  children?: PortalMenuNode[];
 }
+
+export type PortalSubMenuItem = PortalMenuNode;
 
 interface PortalWorkspaceLayoutProps {
   title: string;
   nodes: PortalMenuNode[];
   activeKey: string;
+  /** Compact icon bell for mobile/tablet top sticky bar (lg:hidden) */
+  headerNotificationSlot?: ReactNode;
+  /** Desktop & drawer Alerts control (expanded or collapsed) */
+  renderSidebarNotification?: (collapsed: boolean) => ReactNode;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
+  onViewWebsite?: () => void;
+  onSignOut?: () => void;
   footerSlot?: ReactNode;
   workspaceRef?: RefObject<HTMLDivElement | null>;
   children: ReactNode;
+}
+
+function findPathToSelectKey(
+  nodes: PortalMenuNode[],
+  targetKey: string,
+  prefix: string[] = []
+): { path: string[]; leafLabel: string } | null {
+  for (const node of nodes) {
+    if (node.children && node.children.length > 0) {
+      const childMatch = findPathToSelectKey(node.children, targetKey, [...prefix, node.id]);
+      if (childMatch) return childMatch;
+    }
+    if (node.selectKey === targetKey) {
+      return { path: prefix, leafLabel: node.label };
+    }
+  }
+  return null;
+}
+
+function hasActiveDescendant(node: PortalMenuNode, targetKey: string): boolean {
+  if (node.selectKey === targetKey) return true;
+  if (!node.children || node.children.length === 0) return false;
+  return node.children.some((child) => hasActiveDescendant(child, targetKey));
+}
+
+function resolveFolderTrail(nodes: PortalMenuNode[], stack: string[]): PortalMenuNode[] {
+  const trail: PortalMenuNode[] = [];
+  let levelNodes = nodes;
+  for (const folderId of stack) {
+    const found = levelNodes.find(
+      (n) => n.id === folderId && n.children && n.children.length > 0
+    );
+    if (!found || !found.children) break;
+    trail.push(found);
+    levelNodes = found.children;
+  }
+  return trail;
 }
 
 export default function PortalWorkspaceLayout({
   title,
   nodes,
   activeKey,
+  headerNotificationSlot,
+  renderSidebarNotification,
+  onRefresh,
+  isRefreshing = false,
+  onViewWebsite,
+  onSignOut,
   footerSlot,
   workspaceRef,
   children,
@@ -47,247 +97,362 @@ export default function PortalWorkspaceLayout({
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const activeMatch = useMemo(() => {
-    for (const node of nodes) {
-      if (node.children && node.children.length > 0) {
-        const sub = node.children.find((c) => c.key === activeKey);
-        if (sub) {
-          return { folder: node, subItem: sub, directNode: null };
-        }
-      } else if (node.selectKey === activeKey) {
-        return { folder: null, subItem: null, directNode: node };
-      }
-    }
-    return { folder: null, subItem: null, directNode: null };
-  }, [nodes, activeKey]);
-
-  const [openFolderId, setOpenFolderId] = useState<string | null>(
-    () => activeMatch.folder?.id ?? null
+  const activeMatch = useMemo(
+    () => findPathToSelectKey(nodes, activeKey),
+    [nodes, activeKey]
   );
 
-  // Sync open folder automatically whenever activeKey changes (e.g. clicking an overview card or alert)
-  useEffect(() => {
-    if (activeMatch.folder) {
-      setOpenFolderId(activeMatch.folder.id);
-    } else if (activeMatch.directNode) {
-      setOpenFolderId(null);
-    }
-  }, [activeKey, activeMatch.folder, activeMatch.directNode]);
+  const [navStack, setNavStack] = useState<string[]>(() => activeMatch?.path ?? []);
+  const prevActiveKeyRef = useRef<string>(activeKey);
+  const suppressAutoSyncRef = useRef(false);
 
-  // Close mobile/tablet drawer on Escape
+  // Sync drill-down stack ONLY when activeKey changes from outside the sidebar
+  useEffect(() => {
+    if (prevActiveKeyRef.current !== activeKey) {
+      prevActiveKeyRef.current = activeKey;
+      if (suppressAutoSyncRef.current) {
+        suppressAutoSyncRef.current = false;
+        return;
+      }
+      setNavStack(activeMatch?.path ?? []);
+    }
+  }, [activeKey, activeMatch]);
+
+  // Close mobile/tablet drawer on Escape and prevent background scroll while open
   useEffect(() => {
     if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMobileOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [mobileOpen]);
 
-  const currentFolder = useMemo(
-    () =>
-      openFolderId
-        ? nodes.find((n) => n.id === openFolderId && n.children && n.children.length > 0) || null
-        : null,
-    [nodes, openFolderId]
+  const folderTrail = useMemo(
+    () => resolveFolderTrail(nodes, navStack),
+    [nodes, navStack]
   );
 
-  const activeBreadcrumb = activeMatch.folder && activeMatch.subItem
-    ? `${activeMatch.folder.label} · ${activeMatch.subItem.label}`
-    : activeMatch.directNode?.label || title;
+  const currentFolder =
+    folderTrail.length > 0 ? folderTrail[folderTrail.length - 1] : null;
+  const parentFolder =
+    folderTrail.length > 1 ? folderTrail[folderTrail.length - 2] : null;
+  const currentItems = currentFolder?.children ?? nodes;
+
+  const handleBackStep = () => {
+    setNavStack((prev) => prev.slice(0, -1));
+  };
 
   const renderMenuBody = (opts: { collapsed: boolean; isMobileDrawer: boolean }) => {
     const { collapsed, isMobileDrawer } = opts;
+    const backLabel = parentFolder ? `Back to ${parentFolder.label}` : 'Back to Main Menu';
 
-    if (currentFolder && currentFolder.children) {
-      return (
-        <div className="flex flex-col flex-1 min-h-0">
-          {/* Submenu Back Button */}
-          <button
-            type="button"
-            onClick={() => setOpenFolderId(null)}
-            title="Back to Main Menu"
-            aria-label="Back to Main Menu"
-            className={`w-full flex items-center ${
-              collapsed ? 'justify-center px-2' : 'justify-start gap-2 px-3'
-            } py-2.5 mb-2 text-xs sm:text-sm font-bold text-[var(--primary)] bg-[#FFF9E8] hover:bg-[#F5E7BC]/70 border border-[#C28E2B]/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap`}
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {!collapsed && <span>Back to Main Menu</span>}
-          </button>
+    return (
+      <div className="flex flex-col shrink-0">
+        {currentFolder && (
+          <>
+            <button
+              type="button"
+              onClick={handleBackStep}
+              title={backLabel}
+              aria-label={backLabel}
+              className={`w-full shrink-0 flex items-center ${
+                collapsed ? 'justify-center px-2' : 'justify-start gap-2 px-3'
+              } py-2.5 mb-2 text-xs sm:text-sm font-bold text-[var(--primary)] bg-[#FFF9E8] hover:bg-[#F5E7BC]/70 border border-[#C28E2B]/45 rounded-xl transition-colors cursor-pointer`}
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {!collapsed && (
+                <span className="text-left break-words leading-snug">{backLabel}</span>
+              )}
+            </button>
 
-          {!collapsed && (
-            <div className="px-3 py-2 mb-2 border-b border-[#F5E7BC]">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#8C6218]">
-                Section Menu
-              </p>
-              <p className="text-sm font-bold text-[var(--foreground)] truncate mt-0.5">
-                {currentFolder.label}
-              </p>
-            </div>
-          )}
+            {!collapsed && (
+              <div className="px-3 py-2 mb-2 border-b border-[#F5E7BC] shrink-0">
+                <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#8C6218]">
+                  <button
+                    type="button"
+                    onClick={() => setNavStack([])}
+                    className="hover:underline cursor-pointer"
+                  >
+                    Main
+                  </button>
+                  {folderTrail.map((crumb, idx) => {
+                    const isLast = idx === folderTrail.length - 1;
+                    return (
+                      <span key={crumb.id} className="inline-flex items-center gap-1 min-w-0 max-w-full">
+                        <span aria-hidden="true">/</span>
+                        {isLast ? (
+                          <span className="text-[#6F4C10] break-words">{crumb.label}</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNavStack(folderTrail.slice(0, idx + 1).map((f) => f.id))
+                            }
+                            className="hover:underline cursor-pointer text-left break-words"
+                          >
+                            {crumb.label}
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+                <p className="text-sm font-bold text-[var(--foreground)] break-words leading-snug mt-0.5">
+                  {currentFolder.label}
+                </p>
+              </div>
+            )}
+          </>
+        )}
 
-          <nav
-            aria-label={`${currentFolder.label} options`}
-            className="flex flex-col gap-1 flex-1"
-          >
-            {currentFolder.children.map((sub) => {
-              const isActive = sub.key === activeKey;
-              const SubIcon = sub.icon;
-              return (
+        <nav
+          aria-label={currentFolder ? `${currentFolder.label} menu` : 'Portal main menu'}
+          className="flex flex-col gap-1.5 shrink-0"
+        >
+          {currentItems.map((node) => {
+            const hasChildren = Boolean(node.children && node.children.length > 0);
+            const isDirectActive = Boolean(node.selectKey && node.selectKey === activeKey);
+            const isDescendantActive =
+              hasChildren && !isDirectActive && hasActiveDescendant(node, activeKey);
+            const IconComp = node.icon;
+
+            return (
+              <Fragment key={node.id}>
+                {!collapsed && node.groupLabel && (
+                  <p className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8C6218] border-t border-[#F5E7BC]/80 mt-1.5">
+                    {node.groupLabel}
+                  </p>
+                )}
                 <button
-                  key={sub.key}
                   type="button"
-                  title={collapsed ? sub.label : undefined}
+                  title={collapsed ? node.label : undefined}
                   onClick={() => {
-                    sub.onSelect();
-                    if (isMobileDrawer) {
-                      setMobileOpen(false);
+                    if (hasChildren) {
+                      if (node.onSelect) {
+                        suppressAutoSyncRef.current = true;
+                        node.onSelect();
+                      }
+                      setNavStack((prev) => [...prev, node.id]);
+                    } else {
+                      if (node.onSelect) {
+                        suppressAutoSyncRef.current = true;
+                        node.onSelect();
+                      }
+                      if (isMobileDrawer) {
+                        setMobileOpen(false);
+                      }
                     }
                   }}
-                  className={`relative flex items-center ${
-                    collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2.5'
+                  className={`relative w-full shrink-0 flex items-center ${
+                    collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2.5 px-3 py-2.5'
                   } rounded-xl text-xs sm:text-sm font-semibold transition-colors duration-150 cursor-pointer ${
-                    isActive
-                      ? 'bg-[var(--primary)] text-white border border-[#C28E2B]/60'
-                      : 'text-[var(--foreground)] hover:bg-[#FFF9E8]'
+                    isDirectActive
+                      ? 'bg-[var(--primary)] text-white border border-[#C28E2B]/60 shadow-xs'
+                      : isDescendantActive
+                        ? 'bg-[#EEF7F3] text-[var(--primary)] border border-[var(--primary)]/30'
+                        : 'text-[var(--foreground)] hover:bg-[#FFF9E8]'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-2.5 min-w-0">
-                    <SubIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    {!collapsed && <span className="truncate">{sub.label}</span>}
+                  <span className="inline-flex items-center gap-2.5 min-w-0 flex-1">
+                    <IconComp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {!collapsed && (
+                      <span className="text-left text-wrap whitespace-normal break-words leading-snug">
+                        {node.label}
+                      </span>
+                    )}
                   </span>
-                  {!collapsed && sub.badge !== undefined && sub.badge !== 0 && (
-                    <span
-                      className={`text-[11px] font-bold px-1.5 py-0.5 rounded-md tabular-nums shrink-0 ${
-                        isActive ? 'bg-[#C28E2B] text-white' : 'bg-[#F5E7BC] text-[#8C6218]'
-                      }`}
-                    >
-                      {sub.badge}
+
+                  {!collapsed && (
+                    <span className="inline-flex items-center gap-1.5 shrink-0">
+                      {node.badge !== undefined && node.badge !== 0 && (
+                        <span
+                          className={`text-[11px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${
+                            isDirectActive
+                              ? 'bg-[#C28E2B] text-white'
+                              : 'bg-[#F5E7BC] text-[#8C6218]'
+                          }`}
+                        >
+                          {node.badge}
+                        </span>
+                      )}
+                      {hasChildren && (
+                        <ChevronRight
+                          className={`w-4 h-4 ${
+                            isDescendantActive ? 'text-[var(--primary)]' : 'text-[#8C6218]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
                     </span>
                   )}
-                  {collapsed && sub.badge !== undefined && sub.badge !== 0 && (
+
+                  {collapsed && node.badge !== undefined && node.badge !== 0 && (
                     <span
                       aria-hidden="true"
                       className="absolute top-1.5 right-1.5 w-2 h-2 rounded-sm bg-[#C28E2B]"
                     />
                   )}
                 </button>
-              );
-            })}
-          </nav>
-        </div>
-      );
-    }
+              </Fragment>
+            );
+          })}
+        </nav>
+      </div>
+    );
+  };
 
-    // Main Top-Level Menu
+  const renderSidebarActions = (collapsed: boolean, isMobileDrawer = false) => {
+    const hasActions = Boolean(
+      renderSidebarNotification || onRefresh || onViewWebsite || onSignOut
+    );
+    if (!hasActions) return null;
+
     return (
-      <nav aria-label="Portal main menu" className="flex flex-col gap-1 flex-1">
-        {nodes.map((node) => {
-          const hasChildren = Boolean(node.children && node.children.length > 0);
-          const isDirectActive = !hasChildren && node.selectKey === activeKey;
-          const isChildActive =
-            hasChildren && node.children!.some((c) => c.key === activeKey);
-          const IconComp = node.icon;
+      <div className="mt-4 pt-3 border-t border-[#F5E7BC] space-y-1.5 shrink-0">
+        {!collapsed && (
+          <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8C6218]">
+            Portal Controls
+          </p>
+        )}
 
-          return (
+        <div className={collapsed ? 'flex flex-col items-center gap-1.5' : 'flex flex-col gap-1.5'}>
+          {renderSidebarNotification && (
+            <div className={collapsed ? 'flex justify-center' : 'w-full'}>
+              {renderSidebarNotification(collapsed)}
+            </div>
+          )}
+
+          {onRefresh && (
             <button
-              key={node.id}
               type="button"
-              title={collapsed ? node.label : undefined}
               onClick={() => {
-                if (hasChildren) {
-                  setOpenFolderId(node.id);
-                } else {
-                  node.onSelect?.();
-                  if (isMobileDrawer) {
-                    setMobileOpen(false);
-                  }
-                }
+                onRefresh();
+                if (isMobileDrawer) setMobileOpen(false);
               }}
-              className={`relative flex items-center ${
-                collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2.5'
-              } rounded-xl text-xs sm:text-sm font-semibold transition-colors duration-150 cursor-pointer ${
-                isDirectActive
-                  ? 'bg-[var(--primary)] text-white border border-[#C28E2B]/60'
-                  : isChildActive
-                    ? 'bg-[#EEF7F3] text-[var(--primary)] border border-[var(--primary)]/30'
-                    : 'text-[var(--foreground)] hover:bg-[#FFF9E8]'
-              }`}
+              disabled={isRefreshing}
+              title="Refresh Data"
+              aria-label="Refresh portal data"
+              className={`${
+                collapsed
+                  ? 'w-9 h-9 justify-center p-0'
+                  : 'w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold'
+              } inline-flex items-center rounded-xl border border-slate-200 bg-white hover:bg-[#FFF9E8] hover:border-[#C28E2B]/60 text-[var(--foreground)] transition-colors cursor-pointer disabled:opacity-60`}
             >
-              <span className="inline-flex items-center gap-2.5 min-w-0">
-                <IconComp className="w-4 h-4 shrink-0" aria-hidden="true" />
-                {!collapsed && <span className="truncate">{node.label}</span>}
-              </span>
-
-              {!collapsed && (
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  {node.badge !== undefined && node.badge !== 0 && (
-                    <span
-                      className={`text-[11px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${
-                        isDirectActive
-                          ? 'bg-[#C28E2B] text-white'
-                          : 'bg-[#F5E7BC] text-[#8C6218]'
-                      }`}
-                    >
-                      {node.badge}
-                    </span>
-                  )}
-                  {hasChildren && (
-                    <ChevronRight
-                      className={`w-4 h-4 ${
-                        isChildActive ? 'text-[var(--primary)]' : 'text-[#8C6218]'
-                      }`}
-                      aria-hidden="true"
-                    />
-                  )}
-                </span>
-              )}
-
-              {collapsed && node.badge !== undefined && node.badge !== 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-sm bg-[#C28E2B]"
-                />
-              )}
+              <RefreshCw
+                className={`w-4 h-4 text-[var(--primary)] shrink-0 ${
+                  isRefreshing ? 'animate-spin' : ''
+                }`}
+                aria-hidden="true"
+              />
+              {!collapsed && <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>}
             </button>
-          );
-        })}
-      </nav>
+          )}
+
+          {onViewWebsite && (
+            <button
+              type="button"
+              onClick={() => {
+                onViewWebsite();
+                if (isMobileDrawer) setMobileOpen(false);
+              }}
+              title="View Live Website"
+              aria-label="View Live Website"
+              className={`${
+                collapsed
+                  ? 'w-9 h-9 justify-center p-0'
+                  : 'w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold'
+              } inline-flex items-center rounded-xl border border-slate-200 bg-white hover:bg-[#FFF9E8] hover:border-[#C28E2B]/60 text-[var(--primary)] transition-colors cursor-pointer`}
+            >
+              <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span>View Live Website</span>}
+            </button>
+          )}
+
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isMobileDrawer) setMobileOpen(false);
+                onSignOut();
+              }}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className={`${
+                collapsed
+                  ? 'w-9 h-9 justify-center p-0'
+                  : 'w-full justify-start gap-2.5 px-3 py-2 text-xs font-bold'
+              } inline-flex items-center rounded-xl border border-[#C28E2B]/50 bg-[#F5D68E] hover:bg-[#E7C26E] text-[#08261E] transition-colors cursor-pointer`}
+            >
+              <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span>Sign Out</span>}
+            </button>
+          )}
+        </div>
+      </div>
     );
   };
 
   return (
-    <div className="relative">
-      {/* Mobile & Tablet Sticky Left Top Burger Bar (< 1024px) */}
-      <div className="lg:hidden sticky top-[68px] z-30 mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#C28E2B]/45 bg-white/95 backdrop-blur-sm px-2.5 py-2 shadow-sm">
+    <div className="relative w-full max-w-full">
+      {/* Mobile & Tablet Flush Sticky Top Bar (< 1280px / xl:hidden):
+          Active on all phones, portrait tablets (768px-834px), and landscape rotated tablets (1024px-1279px).
+          Left [Menu] button + Right [Alerts] [Refresh] [Sign Out] icons ONLY (zero text clutter). */}
+      <div className="xl:hidden sticky top-0 z-40 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2 sm:py-2.5 mb-4 flex items-center justify-between gap-3 border-b border-[#C28E2B]/40 bg-white/95 backdrop-blur-sm shadow-sm">
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
           aria-label="Open portal navigation menu"
           aria-expanded={mobileOpen}
-          className="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-deep)] rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary-deep)] rounded-xl transition-colors cursor-pointer shrink-0 whitespace-nowrap shadow-xs"
         >
           <Menu className="w-4 h-4" aria-hidden="true" />
           <span>Menu</span>
         </button>
 
-        <div className="min-w-0 flex-1 text-right pr-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8C6218]">
-            {title}
-          </p>
-          <p className="text-xs sm:text-sm font-bold text-[var(--foreground)] truncate">
-            {activeBreadcrumb}
-          </p>
+        <div className="flex items-center gap-2.5 shrink-0">
+          {headerNotificationSlot}
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              title="Refresh"
+              aria-label="Refresh portal data"
+              className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-[#FFF9E8] hover:border-[#C28E2B]/60 text-[var(--primary)] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          )}
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className="w-9 h-9 rounded-xl border border-[#C28E2B]/50 bg-[#F5D68E] hover:bg-[#E7C26E] text-[#08261E] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Mobile & Tablet Left Slide-Out Drawer (Closes automatically when clicking screen outside) */}
+      {/* Mobile & Tablet Left Slide-Out Drawer (< 1280px / xl:hidden):
+          Closes automatically when clicking backdrop or selecting a leaf item. */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex"
+          className="fixed inset-0 z-50 xl:hidden flex"
           role="dialog"
           aria-modal="true"
           aria-label={`${title} drawer`}
@@ -295,13 +460,13 @@ export default function PortalWorkspaceLayout({
           {/* Backdrop: tapping anywhere outside the left drawer hides it immediately */}
           <div
             onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
             aria-hidden="true"
           />
 
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white border-r border-[#C28E2B]/50 shadow-2xl p-3 flex flex-col overflow-y-auto gold-scrollbar">
-            <div className="flex items-center justify-between gap-2 px-2 pb-3 mb-2 border-b border-[#F5E7BC]">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#8C6218] truncate">
+          <aside className="relative z-10 w-72 sm:w-80 max-w-[85vw] h-full bg-white border-r border-[#C28E2B]/50 shadow-2xl p-3.5 flex flex-col overflow-y-auto gold-scrollbar">
+            <div className="flex items-center justify-between gap-2 px-2 pb-3 mb-2 border-b border-[#F5E7BC] shrink-0">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#8C6218] break-words">
                 {title}
               </p>
               <button
@@ -316,28 +481,30 @@ export default function PortalWorkspaceLayout({
 
             {renderMenuBody({ collapsed: false, isMobileDrawer: true })}
 
+            {renderSidebarActions(false, true)}
+
             {footerSlot && (
-              <div className="mt-4 pt-3 border-t border-[#F5E7BC]">{footerSlot}</div>
+              <div className="mt-4 pt-3 border-t border-[#F5E7BC] shrink-0">{footerSlot}</div>
             )}
           </aside>
         </div>
       )}
 
-      {/* Desktop Sticky Collapsible Left Sidebar + Workspace Pane */}
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
+      {/* Desktop Sticky Collapsible Left Sidebar + Workspace Pane (>= 1280px / xl:flex) */}
+      <div className="flex flex-col xl:flex-row gap-6 items-start w-full min-w-0">
         <aside
-          className={`hidden lg:flex lg:flex-col shrink-0 rounded-2xl border border-[#C28E2B]/45 bg-white p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto gold-scrollbar shadow-sm transition-[width] duration-200 ${
-            desktopCollapsed ? 'lg:w-[76px]' : 'lg:w-64'
+          className={`hidden xl:flex xl:flex-col shrink-0 rounded-2xl border border-[#C28E2B]/45 bg-white p-3.5 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto gold-scrollbar shadow-sm transition-[width] duration-200 ${
+            desktopCollapsed ? 'xl:w-[76px]' : 'xl:w-64'
           }`}
         >
           {/* Desktop Sidebar Header + Collapse/Expand Toggle */}
           <div
-            className={`flex items-center ${
+            className={`flex items-center shrink-0 ${
               desktopCollapsed ? 'justify-center' : 'justify-between gap-2 px-2'
             } pb-2.5 mb-2 border-b border-[#F5E7BC]`}
           >
             {!desktopCollapsed && (
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#8C6218] truncate">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#8C6218] break-words">
                 {title}
               </p>
             )}
@@ -358,15 +525,17 @@ export default function PortalWorkspaceLayout({
 
           {renderMenuBody({ collapsed: desktopCollapsed, isMobileDrawer: false })}
 
+          {renderSidebarActions(desktopCollapsed, false)}
+
           {!desktopCollapsed && footerSlot && (
-            <div className="mt-4 pt-4 border-t border-[#F5E7BC]">{footerSlot}</div>
+            <div className="mt-4 pt-4 border-t border-[#F5E7BC] shrink-0">{footerSlot}</div>
           )}
         </aside>
 
-        {/* Main Portal Content Area */}
-        <div ref={workspaceRef} className="flex-1 min-w-0 w-full space-y-6">
+        {/* Main Portal Content Area (Guaranteed full width & zero horizontal blowout) */}
+        <main ref={workspaceRef} className="flex-1 min-w-0 w-full max-w-full space-y-6">
           {children}
-        </div>
+        </main>
       </div>
     </div>
   );

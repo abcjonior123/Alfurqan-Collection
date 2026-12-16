@@ -269,7 +269,7 @@ export default function AdminSalariesPanel({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <button
             type="button"
             onClick={() => setSelectedMonthKey((m) => shiftMonthKey(m, -1))}
@@ -281,7 +281,7 @@ export default function AdminSalariesPanel({
           <select
             value={selectedMonthKey}
             onChange={(e) => setSelectedMonthKey(e.target.value)}
-            className="px-3.5 py-2 text-sm font-bold rounded-xl border border-[var(--input)] bg-[var(--background)] cursor-pointer"
+            className="px-3.5 py-2 text-sm font-bold rounded-xl border border-[var(--input)] bg-[var(--background)] cursor-pointer max-w-full"
           >
             {monthOptions.map((mk) => (
               <option key={mk} value={mk}>
@@ -616,12 +616,12 @@ export default function AdminSalariesPanel({
       {/* Salary Payout Modal */}
       {payoutModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label="Teacher Salary Payout"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[var(--border)] shadow-2xl overflow-hidden">
+          <div className="w-full max-w-md my-auto rounded-2xl bg-white border border-[var(--border)] shadow-2xl overflow-hidden">
             <div className="bg-[var(--primary)] text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold text-[#F5D68E]">

@@ -11,6 +11,9 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
         registerType: 'autoUpdate',
         includeAssets: [
           'icon.svg',
@@ -21,15 +24,15 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Alfurqan Academy · Live Classroom',
+          name: 'Al-Furqan Academy Portal',
           short_name: 'Alfurqan',
           description:
-            'Live 1-on-1 Virtual Quran Classroom, Infinite Whiteboard & Academy Portal App.',
+            'Al-Furqan Academy Student, Parent, Teacher & Admin Portal with Live 1-on-1 Virtual Classroom & Class Reminders.',
           theme_color: '#0B3B2E',
           background_color: '#0B3B2E',
           display: 'standalone',
           orientation: 'any',
-          start_url: '/',
+          start_url: '/#portal',
           scope: '/',
           categories: ['education', 'productivity'],
           icons: [
@@ -37,11 +40,13 @@ export default defineConfig(() => {
               src: 'pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
+              purpose: 'any',
             },
             {
               src: 'pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
+              purpose: 'any',
             },
             {
               src: 'pwa-maskable-512x512.png',
@@ -50,8 +55,28 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'Student, Parent & Teacher Portal',
+              short_name: 'Portal',
+              url: '/#portal',
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Join Live Classroom',
+              short_name: 'Classroom',
+              url: '/#classroom',
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Coordinator Portal',
+              short_name: 'Coordinator',
+              url: '/#coordinator',
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
         },
-        workbox: {
+        injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           globIgnores: [
             '**/assets/aistudio/Screenshot_*',
@@ -59,23 +84,6 @@ export default defineConfig(() => {
             '**/assets/aistudio/WhatsApp_*',
           ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'alfurqan-fonts-cache',
-                expiration: {
-                  maxEntries: 20,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-          ],
         },
         devOptions: {
           enabled: true,
@@ -126,6 +134,20 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(import.meta.dirname || path.resolve('.'), '.'),
       },
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'lucide-react',
+        'motion/react',
+        'socket.io-client',
+        'fabric',
+        'workbox-window',
+      ],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

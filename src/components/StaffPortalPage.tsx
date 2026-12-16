@@ -17,10 +17,8 @@ import {
   FileText,
   LayoutDashboard,
   Lock,
-  LogOut,
   Mail,
   Plus,
-  RefreshCw,
   Search,
   Send,
   Shield,
@@ -111,6 +109,12 @@ import { SmartBackBar } from './SmartNavigationControls';
 import StickyHorizontalScroll from './StickyHorizontalScroll';
 import StaffCreateStudentModal from './StaffCreateStudentModal';
 import TeacherWeeklyScheduleGrid from './TeacherWeeklyScheduleGrid';
+import PortalWorkspaceLayout, {
+  type PortalMenuNode,
+  type PortalSubMenuItem,
+} from './PortalWorkspaceLayout';
+import PortalGreetingHeader from './PortalGreetingHeader';
+import PWAInstallPrompt from './PWAInstallPrompt';
 
 interface StaffPortalPageProps {
   portalMode: 'manager' | 'coordinator' | 'accountant';
@@ -368,6 +372,7 @@ export default function StaffPortalPage({
     customRooms: false,
     studentLinks: false,
   });
+  const [activeStaffVcKey, setActiveStaffVcKey] = useState<string>('all');
 
   // Monitor & Messages & Fees state
   const [monitorDate, setMonitorDate] = useState(() => getLocalTodayIso());
@@ -2104,31 +2109,700 @@ export default function StaffPortalPage({
         ? 'Accountant & Finance Portal'
         : 'Academic Coordinator Portal';
 
-  return (
-    <div className="bg-[var(--background)] min-h-[88vh] py-6 lg:py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-        <SmartBackBar
-          label={
-            activeTab === 'overview'
-              ? 'Back to Academy Home'
-              : `Back to ${
-                  user.role === 'manager'
-                    ? 'Manager'
-                    : isAccountant
-                      ? 'Accountant'
-                      : 'Coordinator'
-                } Overview`
-          }
-          onBack={
-            activeTab === 'overview'
-              ? () => onNavigate({ type: 'home' }, 'top')
-              : () => {
-                  setActiveTab('overview');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
-          }
-        />
+  const compactNodes = (
+    nodes: (PortalMenuNode | null | false | undefined)[]
+  ): PortalMenuNode[] => nodes.filter((n): n is PortalMenuNode => Boolean(n));
 
+  const makeCategoryNode = (
+    id: string,
+    label: string,
+    icon: typeof LayoutDashboard,
+    rawChildren: (PortalMenuNode | null | false | undefined)[]
+  ): PortalMenuNode | null => {
+    const children = compactNodes(rawChildren);
+    if (children.length === 0) return null;
+    if (children.length === 1) {
+      return children[0];
+    }
+    const sumBadge = children.reduce(
+      (acc, c) => acc + (typeof c.badge === 'number' ? c.badge : 0),
+      0
+    );
+    return {
+      id,
+      label,
+      icon,
+      badge: sumBadge > 0 ? sumBadge : undefined,
+      children,
+    };
+  };
+
+  const getTabBadge = (id: StaffTab): number | undefined => {
+    const val = navItems.find((n) => n.id === id)?.badge;
+    return val !== undefined && val > 0 ? val : undefined;
+  };
+
+  const openStaffVcSection = (
+    sec: 'live' | 'generator' | 'monitor' | 'teacherRooms' | 'customRooms' | 'studentLinks'
+  ) => {
+    setActiveTab('virtual-classrooms');
+    setActiveStaffVcKey(sec);
+    setVcSectionsOpen((prev) => ({ ...prev, [sec]: true }));
+    window.setTimeout(() => {
+      document
+        .getElementById(`staff-vc-${sec}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const buildLeadsNode = (): PortalMenuNode | null =>
+    perms.view_leads
+      ? {
+          id: 'leads',
+          label: 'Trial Leads',
+          icon: Sparkles,
+          badge: getTabBadge('leads'),
+          onSelect: () => {
+            setActiveTab('leads');
+            setLeadStatusFilter('all');
+            setLeadsPage(1);
+          },
+          children: [
+            {
+              id: 'leads-all',
+              label: 'All Trial Leads',
+              icon: Sparkles,
+              badge: leads.length || undefined,
+              selectKey: 'leads:all',
+              onSelect: () => {
+                setActiveTab('leads');
+                setLeadStatusFilter('all');
+                setLeadsPage(1);
+              },
+            },
+            {
+              id: 'leads-new',
+              label: 'New Requests',
+              icon: Clock,
+              selectKey: 'leads:new',
+              onSelect: () => {
+                setActiveTab('leads');
+                setLeadStatusFilter('new');
+                setLeadsPage(1);
+              },
+            },
+            {
+              id: 'leads-scheduled',
+              label: 'Trials Scheduled',
+              icon: Calendar,
+              selectKey: 'leads:scheduled',
+              onSelect: () => {
+                setActiveTab('leads');
+                setLeadStatusFilter('scheduled');
+                setLeadsPage(1);
+              },
+            },
+            {
+              id: 'leads-enrolled',
+              label: 'Enrolled',
+              icon: CheckCircle2,
+              selectKey: 'leads:enrolled',
+              onSelect: () => {
+                setActiveTab('leads');
+                setLeadStatusFilter('enrolled');
+                setLeadsPage(1);
+              },
+            },
+            {
+              id: 'leads-archived',
+              label: 'Archived',
+              icon: FileText,
+              selectKey: 'leads:archived',
+              onSelect: () => {
+                setActiveTab('leads');
+                setLeadStatusFilter('archived');
+                setLeadsPage(1);
+              },
+            },
+          ],
+        }
+      : null;
+
+  const buildStudentsNode = (labelText: string): PortalMenuNode | null =>
+    perms.view_students
+      ? {
+          id: 'students',
+          label: labelText,
+          icon: Users,
+          badge: students.length || undefined,
+          onSelect: () => {
+            setActiveTab('students');
+            setStudentDirectoryFilter('active');
+            setStudentsPage(1);
+          },
+          children: [
+            {
+              id: 'students-active',
+              groupLabel: 'Directory Views',
+              label: 'Active Students',
+              icon: Users,
+              badge: activeStudents.length || undefined,
+              selectKey: 'students:active',
+              onSelect: () => {
+                setActiveTab('students');
+                setStudentDirectoryFilter('active');
+                setStudentsPage(1);
+              },
+            },
+            {
+              id: 'students-alumni',
+              label: 'Completed & Left',
+              icon: FileText,
+              badge: alumniStudents.length || undefined,
+              selectKey: 'students:alumni',
+              onSelect: () => {
+                setActiveTab('students');
+                setStudentDirectoryFilter('alumni');
+                setStudentsPage(1);
+              },
+            },
+            ...(perms.view_students && !isAccountant
+              ? [
+                  {
+                    id: 'students-create',
+                    groupLabel: 'Actions',
+                    label: 'Add Student Account',
+                    icon: UserPlus,
+                    onSelect: () => {
+                      setActiveTab('students');
+                      setShowCreateStudentForm(true);
+                    },
+                  },
+                ]
+              : []),
+          ],
+        }
+      : null;
+
+  const buildFeesNode = (labelText: string): PortalMenuNode | null =>
+    perms.view_fees || perms.manage_fees
+      ? {
+          id: 'fees',
+          label: labelText,
+          icon: CreditCard,
+          badge: getTabBadge('fees'),
+          onSelect: () => {
+            setActiveTab('fees');
+            setFeeStatusFilter('all');
+            setFeesPage(1);
+          },
+          children: [
+            {
+              id: 'fees-all',
+              label: 'All Fee Records',
+              icon: CreditCard,
+              selectKey: 'fees:all',
+              onSelect: () => {
+                setActiveTab('fees');
+                setFeeStatusFilter('all');
+                setFeesPage(1);
+              },
+            },
+            {
+              id: 'fees-paid',
+              label: 'Paid',
+              icon: CheckCircle2,
+              selectKey: 'fees:Paid',
+              onSelect: () => {
+                setActiveTab('fees');
+                setFeeStatusFilter('Paid');
+                setFeesPage(1);
+              },
+            },
+            {
+              id: 'fees-unpaid',
+              label: 'Unpaid · Due',
+              icon: Clock,
+              selectKey: 'fees:Unpaid · Due',
+              onSelect: () => {
+                setActiveTab('fees');
+                setFeeStatusFilter('Unpaid · Due');
+                setFeesPage(1);
+              },
+            },
+            {
+              id: 'fees-overdue',
+              label: 'Overdue',
+              icon: FileText,
+              selectKey: 'fees:Overdue',
+              onSelect: () => {
+                setActiveTab('fees');
+                setFeeStatusFilter('Overdue');
+                setFeesPage(1);
+              },
+            },
+            {
+              id: 'fees-pending',
+              label: 'Pending Verification',
+              icon: Eye,
+              selectKey: 'fees:Pending Verification',
+              onSelect: () => {
+                setActiveTab('fees');
+                setFeeStatusFilter('Pending Verification');
+                setFeesPage(1);
+              },
+            },
+          ],
+        }
+      : null;
+
+  const buildVirtualClassroomNode = (): PortalMenuNode | null =>
+    perms.view_virtual_classrooms || perms.view_classes_monitor || perms.monitor_attendance
+      ? {
+          id: 'virtual-classrooms',
+          label: 'Virtual Classrooms & Monitor',
+          icon: Video,
+          badge: getTabBadge('virtual-classrooms'),
+          onSelect: () => {
+            setActiveTab('virtual-classrooms');
+            setActiveStaffVcKey('all');
+          },
+          children: [
+            {
+              id: 'staff-vc-all',
+              groupLabel: 'Classroom Sections',
+              label: 'All Classroom Sections',
+              icon: Video,
+              selectKey: 'virtual-classrooms',
+              onSelect: () => {
+                setActiveTab('virtual-classrooms');
+                setActiveStaffVcKey('all');
+                setVcSectionsOpen({
+                  live: true,
+                  generator: true,
+                  monitor: true,
+                  teacherRooms: true,
+                  customRooms: true,
+                  studentLinks: true,
+                });
+              },
+            },
+            {
+              id: 'staff-vc-live',
+              label: 'Live Active Rooms',
+              icon: Video,
+              badge: liveRooms.length || undefined,
+              selectKey: 'vc:live',
+              onSelect: () => openStaffVcSection('live'),
+            },
+            ...(perms.view_virtual_classrooms && perms.create_meeting_links
+              ? [
+                  {
+                    id: 'staff-vc-generator',
+                    label: 'Meeting Link Generator',
+                    icon: Plus,
+                    selectKey: 'vc:generator',
+                    onSelect: () => openStaffVcSection('generator'),
+                  },
+                ]
+              : []),
+            ...(perms.view_classes_monitor || perms.monitor_attendance
+              ? [
+                  {
+                    id: 'staff-vc-monitor',
+                    label: 'Live Classes Monitor',
+                    icon: ClipboardList,
+                    selectKey: 'vc:monitor',
+                    onSelect: () => openStaffVcSection('monitor'),
+                  },
+                ]
+              : []),
+            {
+              id: 'staff-vc-teacherRooms',
+              label: 'Teachers Open Rooms',
+              icon: UserCheck,
+              selectKey: 'vc:teacherRooms',
+              onSelect: () => openStaffVcSection('teacherRooms'),
+            },
+            {
+              id: 'staff-vc-customRooms',
+              label: 'Created Meeting Rooms',
+              icon: Lock,
+              badge: virtualRooms.length || undefined,
+              selectKey: 'vc:customRooms',
+              onSelect: () => openStaffVcSection('customRooms'),
+            },
+            {
+              id: 'staff-vc-studentLinks',
+              label: 'Student Permanent Links',
+              icon: Users,
+              selectKey: 'vc:studentLinks',
+              onSelect: () => openStaffVcSection('studentLinks'),
+            },
+          ],
+        }
+      : null;
+
+  const activeStaffSidebarKey = (() => {
+    if (activeTab === 'leads') return `leads:${leadStatusFilter}`;
+    if (activeTab === 'students') return `students:${studentDirectoryFilter}`;
+    if (activeTab === 'fees') return `fees:${feeStatusFilter}`;
+    if (activeTab === 'invoices') return `invoices:${invoiceStatusFilter}`;
+    if (activeTab === 'finance') return `finance:${financeTypeFilter}`;
+    if (activeTab === 'messages') return `messages:${messagesSubTab}`;
+    if (activeTab === 'virtual-classrooms' && activeStaffVcKey !== 'all') {
+      return `vc:${activeStaffVcKey}`;
+    }
+    return activeTab;
+  })();
+
+  const leadsMenuNode = buildLeadsNode();
+  const teamMenuNode: PortalMenuNode | null =
+    perms.manage_teachers || perms.manage_coordinators
+      ? {
+          id: 'team',
+          label: user.role === 'manager' ? 'Teachers & Coordinators' : 'Teachers',
+          icon: UserCheck,
+          badge: getTabBadge('team'),
+          onSelect: () => setActiveTab('team'),
+          children: [
+            {
+              id: 'team-directory',
+              label: 'Faculty & Staff List',
+              icon: UserCheck,
+              badge: getTabBadge('team'),
+              selectKey: 'team',
+              onSelect: () => setActiveTab('team'),
+            },
+            {
+              id: 'team-add-staff',
+              groupLabel: 'Actions',
+              label: 'Add Staff Account',
+              icon: UserPlus,
+              onSelect: () => {
+                setActiveTab('team');
+                setShowCreateStaffForm(true);
+                setCreateStaffRole(perms.manage_teachers ? 'teacher' : 'coordinator');
+              },
+            },
+          ],
+        }
+      : null;
+
+  const studentsMenuNode = buildStudentsNode(
+    isAccountant ? 'Student Billing Profiles' : 'Student Admissions'
+  );
+  const vcMenuNode = buildVirtualClassroomNode();
+  const feesMenuNode = buildFeesNode(isAccountant ? 'Student Fee Ledger' : 'Fee Status');
+
+  const staffNodes: PortalMenuNode[] = isAccountant
+    ? compactNodes([
+        {
+          id: 'overview',
+          label: 'Financial Overview',
+          icon: LayoutDashboard,
+          selectKey: 'overview',
+          onSelect: () => setActiveTab('overview'),
+        },
+        makeCategoryNode('billing-fees', 'Fees & Invoices', CreditCard, [
+          feesMenuNode,
+          perms.view_invoices || perms.manage_invoices
+            ? {
+                id: 'invoices',
+                label: 'Invoices & Billing',
+                icon: FileText,
+                badge: getTabBadge('invoices'),
+                onSelect: () => {
+                  setActiveTab('invoices');
+                  setInvoiceStatusFilter('all');
+                  setInvoicesPage(1);
+                },
+                children: [
+                  {
+                    id: 'inv-all',
+                    groupLabel: 'Invoice Filters',
+                    label: 'All Invoices',
+                    icon: FileText,
+                    badge: invoices.length || undefined,
+                    selectKey: 'invoices:all',
+                    onSelect: () => {
+                      setActiveTab('invoices');
+                      setInvoiceStatusFilter('all');
+                      setInvoicesPage(1);
+                    },
+                  },
+                  {
+                    id: 'inv-sent',
+                    label: 'Sent · Due',
+                    icon: Send,
+                    selectKey: 'invoices:Sent · Due',
+                    onSelect: () => {
+                      setActiveTab('invoices');
+                      setInvoiceStatusFilter('Sent · Due');
+                      setInvoicesPage(1);
+                    },
+                  },
+                  {
+                    id: 'inv-paid',
+                    label: 'Paid',
+                    icon: CheckCircle2,
+                    selectKey: 'invoices:Paid',
+                    onSelect: () => {
+                      setActiveTab('invoices');
+                      setInvoiceStatusFilter('Paid');
+                      setInvoicesPage(1);
+                    },
+                  },
+                  {
+                    id: 'inv-overdue',
+                    label: 'Overdue',
+                    icon: Clock,
+                    selectKey: 'invoices:Overdue',
+                    onSelect: () => {
+                      setActiveTab('invoices');
+                      setInvoiceStatusFilter('Overdue');
+                      setInvoicesPage(1);
+                    },
+                  },
+                  {
+                    id: 'inv-draft',
+                    label: 'Drafts',
+                    icon: FileText,
+                    selectKey: 'invoices:Draft',
+                    onSelect: () => {
+                      setActiveTab('invoices');
+                      setInvoiceStatusFilter('Draft');
+                      setInvoicesPage(1);
+                    },
+                  },
+                  ...(perms.manage_invoices
+                    ? [
+                        {
+                          id: 'inv-generate',
+                          groupLabel: 'Actions',
+                          label: 'Generate Invoice',
+                          icon: Plus,
+                          onSelect: () => {
+                            setActiveTab('invoices');
+                            const target =
+                              activeStudents.find((s) => s.id === invStudentId) ||
+                              activeStudents[0];
+                            if (target) {
+                              selectStudentForStaffInvoice(target);
+                            }
+                            setCreateInvoiceModal(true);
+                          },
+                        },
+                      ]
+                    : []),
+                ],
+              }
+            : null,
+        ]),
+        makeCategoryNode('payroll-pl', 'Payroll & P&L', Wallet, [
+          perms.view_salaries || perms.manage_salaries
+            ? {
+                id: 'salaries',
+                label: 'Teacher Salaries (PKR)',
+                icon: Wallet,
+                badge: getTabBadge('salaries'),
+                selectKey: 'salaries',
+                onSelect: () => setActiveTab('salaries'),
+              }
+            : null,
+          perms.view_finance || perms.manage_finance
+            ? {
+                id: 'finance',
+                label: 'P&L Statements',
+                icon: TrendingUp,
+                onSelect: () => {
+                  setActiveTab('finance');
+                  setFinanceTypeFilter('all');
+                  setFinancePage(1);
+                },
+                children: [
+                  {
+                    id: 'fin-all',
+                    groupLabel: 'Filter Entries',
+                    label: 'All Entries',
+                    icon: TrendingUp,
+                    selectKey: 'finance:all',
+                    onSelect: () => {
+                      setActiveTab('finance');
+                      setFinanceTypeFilter('all');
+                      setFinancePage(1);
+                    },
+                  },
+                  {
+                    id: 'fin-income',
+                    label: 'Income Entries',
+                    icon: DollarSign,
+                    selectKey: 'finance:income',
+                    onSelect: () => {
+                      setActiveTab('finance');
+                      setFinanceTypeFilter('income');
+                      setFinancePage(1);
+                    },
+                  },
+                  {
+                    id: 'fin-expense',
+                    label: 'Expense Entries',
+                    icon: CreditCard,
+                    selectKey: 'finance:expense',
+                    onSelect: () => {
+                      setActiveTab('finance');
+                      setFinanceTypeFilter('expense');
+                      setFinancePage(1);
+                    },
+                  },
+                  ...(perms.manage_finance
+                    ? [
+                        {
+                          id: 'fin-record',
+                          groupLabel: 'Actions',
+                          label: 'Record Entry',
+                          icon: Plus,
+                          onSelect: () => {
+                            setActiveTab('finance');
+                            setRecordTxnModal(true);
+                          },
+                        },
+                      ]
+                    : []),
+                ],
+              }
+            : null,
+        ]),
+        studentsMenuNode,
+      ])
+    : compactNodes([
+        {
+          id: 'overview',
+          label: 'Overview',
+          icon: LayoutDashboard,
+          selectKey: 'overview',
+          onSelect: () => setActiveTab('overview'),
+        },
+        makeCategoryNode('admissions-people', 'Admissions & Team', Users, [
+          leadsMenuNode,
+          teamMenuNode,
+          studentsMenuNode,
+        ]),
+        makeCategoryNode('classes-attendance', 'Classes & Attendance', Video, [
+          vcMenuNode,
+          perms.manage_schedules
+            ? {
+                id: 'schedules',
+                label: 'Class Schedules',
+                icon: Calendar,
+                badge: getTabBadge('schedules'),
+                selectKey: 'schedules',
+                onSelect: () => setActiveTab('schedules'),
+              }
+            : null,
+          perms.view_classes_monitor || perms.monitor_attendance
+            ? {
+                id: 'attendance',
+                label: 'Attendance Register',
+                icon: CheckSquare,
+                selectKey: 'attendance',
+                onSelect: () => setActiveTab('attendance'),
+              }
+            : null,
+          perms.view_classes_monitor || perms.monitor_attendance
+            ? {
+                id: 'teacher-attendance',
+                label: 'Teacher Attendance',
+                icon: CheckSquare,
+                selectKey: 'teacher-attendance',
+                onSelect: () => setActiveTab('teacher-attendance'),
+              }
+            : null,
+        ]),
+        makeCategoryNode('reports-supervision', 'Reports & Quality', ClipboardList, [
+          perms.view_teacher_reports
+            ? {
+                id: 'reports',
+                label: 'Teacher Reports',
+                icon: ClipboardList,
+                badge: getTabBadge('reports'),
+                selectKey: 'reports',
+                onSelect: () => setActiveTab('reports'),
+              }
+            : null,
+          perms.view_teacher_reports
+            ? {
+                id: 'monthly-reports',
+                label: 'Monthly Performance Reports',
+                icon: FileBarChart2,
+                badge: getTabBadge('monthly-reports'),
+                selectKey: 'monthly-reports',
+                onSelect: () => setActiveTab('monthly-reports'),
+              }
+            : null,
+          perms.view_supervision || perms.send_duty_reminders
+            ? {
+                id: 'supervision',
+                label: 'Staff Supervision',
+                icon: Shield,
+                badge: getTabBadge('supervision'),
+                selectKey: 'supervision',
+                onSelect: () => setActiveTab('supervision'),
+              }
+            : null,
+        ]),
+        ...(perms.handle_parent_messages || perms.view_direct_messages
+          ? [
+              {
+                id: 'messages',
+                label: 'Messages & Inquiries',
+                icon: Mail,
+                badge: getTabBadge('messages'),
+                onSelect: () => {
+                  setActiveTab('messages');
+                  setMessagesSubTab(perms.handle_parent_messages ? 'inquiries' : 'direct');
+                },
+                children: [
+                  ...(perms.handle_parent_messages
+                    ? [
+                        {
+                          id: 'messages-inquiries',
+                          label: 'Parent Inquiries',
+                          icon: Mail,
+                          badge: parentMessages.length || undefined,
+                          selectKey: 'messages:inquiries',
+                          onSelect: () => {
+                            setActiveTab('messages');
+                            setMessagesSubTab('inquiries');
+                          },
+                        },
+                      ]
+                    : []),
+                  ...(perms.view_direct_messages
+                    ? [
+                        {
+                          id: 'messages-direct',
+                          label: 'Direct Messages',
+                          icon: Send,
+                          badge: directMessages.length || undefined,
+                          selectKey: 'messages:direct',
+                          onSelect: () => {
+                            setActiveTab('messages');
+                            setMessagesSubTab('direct');
+                          },
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            ]
+          : []),
+        ...(user.role !== 'manager' && feesMenuNode ? [feesMenuNode] : []),
+      ]);
+
+  return (
+    <div className="bg-[var(--background)] min-h-screen pt-0 pb-10 xl:pt-5 xl:pb-12 overflow-x-clip">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4 sm:space-y-5">
         {impersonatedSession && impersonatedSession.token === token && onReturnToAdmin && (
           <div className="rounded-xl border border-[#C28E2B] bg-[#FFF5DF] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[#08261E]">
             <div className="flex items-center gap-2 font-semibold">
@@ -2148,55 +2822,6 @@ export default function StaffPortalPage({
           </div>
         )}
 
-        {/* Header */}
-        <header className="rounded-2xl bg-[var(--primary)] text-white px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-[#C28E2B]/40">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5D68E]">
-              Alfurqan Academy · {portalLabel}
-            </p>
-            <h1 className="mt-0.5 text-xl sm:text-2xl font-bold">
-              Assalamu Alaikum, {user.fullName}
-            </h1>
-            <p className="mt-0.5 text-xs text-white/80">
-              {user.role === 'manager'
-                ? 'Full Operations Oversight · Teachers, Coordinators, Admissions & Quality Monitor'
-                : isAccountant
-                  ? 'Academy Financial Control · Fee Ledger, Invoices, Teacher Payroll (PKR) & P&L Statements'
-                  : 'Assigned Families, Trial Placement, Class Schedules & Parent Care'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <NotificationBellPanel
-              token={token}
-              initialNotifications={data?.notifications}
-              viewerId={user.id}
-              onSelectTab={(tab) => {
-                const mapped =
-                  tab === 'monitor' || tab === 'classes' ? 'virtual-classrooms' : tab;
-                if (navItems.some((n) => n.id === mapped)) setActiveTab(mapped as StaffTab);
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => void fetchStaffMe(token)}
-              disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white border border-white/25 hover:bg-white/10 rounded-xl cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#08261E] bg-[#F5D68E] hover:bg-[#E7C26E] rounded-xl cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </header>
-
         {statusMessage && (
           <div className="rounded-xl border border-[var(--primary)]/30 bg-white px-4 py-3 flex items-center justify-between gap-4 text-xs sm:text-sm text-[var(--primary)] font-medium">
             <div className="flex items-center gap-2">
@@ -2213,86 +2838,77 @@ export default function StaffPortalPage({
           </div>
         )}
 
-        {/* Independent Scroll Split Sidebar + Workspace */}
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-          <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#C28E2B]/45 bg-white p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto gold-scrollbar shadow-sm">
-            <div className="px-3 py-2 mb-1 hidden lg:block border-b border-[#F5E7BC]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#8C6218]">
-                Staff Workspace
-              </p>
-            </div>
-            <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0 gold-scrollbar">
-              {navItems.map((item) => {
-                const active = activeTab === item.id;
-                const Icon =
-                  item.id === 'overview'
-                    ? LayoutDashboard
-                    : item.id === 'leads'
-                      ? Sparkles
-                      : item.id === 'team'
-                        ? UserCheck
-                        : item.id === 'students'
-                          ? Users
-                          : item.id === 'schedules'
-                            ? Calendar
-                            : item.id === 'virtual-classrooms'
-                              ? Video
-                              : item.id === 'attendance' || item.id === 'teacher-attendance'
-                                ? CheckSquare
-                                : item.id === 'monthly-reports'
-                                  ? FileBarChart2
-                                  : item.id === 'reports'
-                                    ? ClipboardList
-                                  : item.id === 'messages'
-                                    ? Mail
-                                    : item.id === 'fees'
-                                      ? CreditCard
-                                      : item.id === 'invoices'
-                                        ? FileText
-                                        : item.id === 'salaries'
-                                          ? Wallet
-                                          : item.id === 'finance'
-                                            ? TrendingUp
-                                            : Shield;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'bg-[var(--primary)] text-white border border-[#C28E2B]/60'
-                        : 'text-[var(--foreground)] hover:bg-[#FFF9E8]'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2.5">
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </span>
-                    {item.badge !== undefined && item.badge > 0 && (
-                      <span
-                        className={`text-[11px] font-bold px-1.5 py-0.5 rounded tabular-nums ${
-                          active
-                            ? 'bg-[#C28E2B] text-white'
-                            : 'bg-[#F5E7BC] text-[#8C6218]'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
+        <PWAInstallPrompt
+          variant="portal-banner"
+          authToken={token}
+          contextTitle="Al-Furqan Academy Portal"
+        />
 
-          {/* Main Workspace Pane (Flows naturally with window scrollbar) */}
-          <div
-            ref={workspaceRef}
-            className="flex-1 min-w-0 w-full space-y-6"
-          >
+        {/* Collapsible Sticky Desktop Sidebar + Flush-Top Mobile/Tablet Burger Bar */}
+        <PortalWorkspaceLayout
+          title={portalLabel}
+          nodes={staffNodes}
+          activeKey={activeStaffSidebarKey}
+          headerNotificationSlot={
+            <NotificationBellPanel
+              iconOnly
+              token={token}
+              initialNotifications={data?.notifications}
+              viewerId={user.id}
+              onSelectTab={(tab) => {
+                const mapped =
+                  tab === 'monitor' || tab === 'classes' ? 'virtual-classrooms' : tab;
+                if (navItems.some((n) => n.id === mapped)) setActiveTab(mapped as StaffTab);
+              }}
+            />
+          }
+          renderSidebarNotification={(collapsed) => (
+            <NotificationBellPanel
+              iconOnly={collapsed}
+              fullWidth={!collapsed}
+              popoverPlacement="sidebar-flyout"
+              token={token}
+              initialNotifications={data?.notifications}
+              viewerId={user.id}
+              onSelectTab={(tab) => {
+                const mapped =
+                  tab === 'monitor' || tab === 'classes' ? 'virtual-classrooms' : tab;
+                if (navItems.some((n) => n.id === mapped)) setActiveTab(mapped as StaffTab);
+              }}
+            />
+          )}
+          onRefresh={() => void fetchStaffMe(token)}
+          isRefreshing={isRefreshing}
+          onViewWebsite={() => onNavigate({ type: 'home' }, 'top')}
+          onSignOut={handleSignOut}
+          workspaceRef={workspaceRef}
+        >
+          <PortalGreetingHeader
+            fullName={user.fullName}
+            role={user.role}
+            roleLabel={portalLabel}
+            avatarUrl={user.avatarUrl}
+            secondaryInfo={
+              isAccountant
+                ? `Billing Month: ${currentMonthKey} · Verified Ledger`
+                : `${activeStudents.length} Active Students · ${teachers.length} Faculty · ${monitorClassesForDate.length} Classes Today`
+            }
+            badgeText="Authorized Staff"
+            actionSlot={
+              perms.view_virtual_classrooms ? (
+                <button
+                  type="button"
+                  onClick={() => openStaffVcSection('live')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#08261E] bg-[#FFC439] hover:bg-[#F5B929] rounded-xl cursor-pointer whitespace-nowrap shadow-xs"
+                >
+                  <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Live Classrooms ({liveRooms.length})</span>
+                </button>
+              ) : undefined
+            }
+          />
 
-            {/* OVERVIEW */}
+          {/* OVERVIEW */}
             {activeTab === 'overview' && (
               <div className="space-y-6">
                 {isAccountant ? (
@@ -2422,8 +3038,8 @@ export default function StaffPortalPage({
                       Trial Leads ({filteredLeads.length})
                     </h2>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="relative w-56">
+                  <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                    <div className="relative w-full sm:w-56">
                       <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="search"
@@ -2436,7 +3052,7 @@ export default function StaffPortalPage({
                         className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-[var(--input)] bg-[var(--background)]"
                       />
                     </div>
-                    <div className="w-40">
+                    <div className="w-full sm:w-40">
                       <SearchableSelect
                         value={leadStatusFilter}
                         onChange={(val) => {
@@ -3176,14 +3792,14 @@ export default function StaffPortalPage({
                       return (
                         <div
                           key={st.id}
-                          className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                          className="py-4 space-y-3 hover:bg-[#FCFDFC] transition-colors"
                         >
-                          <div>
+                          <div className="space-y-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => setQuickStudentModal(st)}
-                                className="text-sm font-bold text-[var(--primary)] hover:underline cursor-pointer text-left"
+                                className="text-sm sm:text-base font-bold text-[var(--primary)] hover:underline cursor-pointer text-left break-words"
                               >
                                 {st.fullName}
                               </button>
@@ -3207,7 +3823,7 @@ export default function StaffPortalPage({
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-[var(--muted-foreground)]">
+                            <p className="text-xs text-[var(--muted-foreground)] break-words">
                               {st.email} · {st.timezone || st.country || 'International'} ·{' '}
                               {isAccountant
                                 ? `Fee: $${st.customMonthlyFeeUsd || 45}/mo${st.tuitionCurrency && st.tuitionCurrency !== 'USD' ? ` (${st.tuitionCurrency})` : ''}${st.applySiblingDiscount ? ' (Sibling Discount)' : ''} · ${st.tuitionStatus || 'Active'}`
@@ -3216,125 +3832,134 @@ export default function StaffPortalPage({
                                   : `${st.statusChangedAt || 'Archived'} · ${st.statusReason || 'No note'}`}
                             </p>
                           </div>
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            {st.permanentMeetingCode && (
-                              <>
-                                <StaffCopyLinkButton
-                                  roomCode={st.permanentMeetingCode}
-                                  label="Copy Room"
-                                />
-                                {perms.join_virtual_classrooms && (
-                                  <StaffClassroomLaunchLink
-                                    href={`#classroom/${st.permanentMeetingCode}`}
-                                    label="Join Class"
-                                    onNavigate={onNavigate}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#0B5CFF] hover:bg-[#084AD1] rounded-lg whitespace-nowrap"
+
+                          <div className="pt-2.5 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                              {st.permanentMeetingCode && (
+                                <>
+                                  <StaffCopyLinkButton
+                                    roomCode={st.permanentMeetingCode}
+                                    label="Copy Room"
                                   />
-                                )}
-                              </>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setQuickStudentModal(st)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[var(--primary)] bg-[var(--primary-tint)] rounded-lg cursor-pointer"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>360° Record</span>
-                            </button>
-                            {isAccountant ? (
+                                  {perms.join_virtual_classrooms && (
+                                    <StaffClassroomLaunchLink
+                                      href={`#classroom/${st.permanentMeetingCode}`}
+                                      label="Join Class"
+                                      onNavigate={onNavigate}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#0B5CFF] hover:bg-[#084AD1] rounded-lg whitespace-nowrap"
+                                    />
+                                  )}
+                                </>
+                              )}
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setInvStudentId(st.id);
-                                  setInvPackageAmount(st.customMonthlyFeeUsd || 45);
-                                  setInvCurrency(
-                                    st.tuitionCurrency || inferCurrencyForCountry(st.country)
-                                  );
-                                  setInvBillToSelf(Boolean(st.isAdultStudent));
-                                  setInvAttendanceBilled(false);
-                                  setInvSelectedMonths([]);
-                                  setCreateInvoiceModal(true);
-                                }}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-[#0070BA] hover:bg-[#005EA6] rounded-lg cursor-pointer"
+                                onClick={() => setQuickStudentModal(st)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[var(--primary)] bg-[var(--primary-tint)] rounded-lg cursor-pointer whitespace-nowrap"
                               >
-                                <DollarSign className="w-3.5 h-3.5" />
-                                <span>Create Invoice</span>
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>360° Record</span>
                               </button>
-                            ) : stStatus === 'active' ? (
-                              <>
-                                <div className="w-52">
-                                  <SearchableSelect
-                                    value={st.assignedTeacherId || ''}
-                                    onChange={(val) =>
-                                      void handleAssignStudentTeacherOrCoord(st.id, {
-                                        assignedTeacherId: val,
-                                      })
-                                    }
-                                    options={[
-                                      { value: '', label: 'Unassigned Teacher' },
-                                      ...teachers.map((t) => ({ value: t.id, label: t.fullName })),
-                                    ]}
-                                    searchPlaceholder="Assign teacher..."
-                                  />
-                                </div>
-                                {user.role === 'manager' && coordinators.length > 0 && (
-                                  <div className="w-48">
-                                    <SearchableSelect
-                                      value={st.assignedCoordinatorId || ''}
-                                      onChange={(val) =>
+                              {isAccountant && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setInvStudentId(st.id);
+                                    setInvPackageAmount(st.customMonthlyFeeUsd || 45);
+                                    setInvCurrency(
+                                      st.tuitionCurrency || inferCurrencyForCountry(st.country)
+                                    );
+                                    setInvBillToSelf(Boolean(st.isAdultStudent));
+                                    setInvAttendanceBilled(false);
+                                    setInvSelectedMonths([]);
+                                    setCreateInvoiceModal(true);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-[#0070BA] hover:bg-[#005EA6] rounded-lg cursor-pointer whitespace-nowrap"
+                                >
+                                  <DollarSign className="w-3.5 h-3.5" />
+                                  <span>Create Invoice</span>
+                                </button>
+                              )}
+                            </div>
+
+                            {!isAccountant && (
+                              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
+                                {stStatus === 'active' ? (
+                                  <>
+                                    <div className="w-full sm:w-52">
+                                      <SearchableSelect
+                                        value={st.assignedTeacherId || ''}
+                                        onChange={(val) =>
+                                          void handleAssignStudentTeacherOrCoord(st.id, {
+                                            assignedTeacherId: val,
+                                          })
+                                        }
+                                        options={[
+                                          { value: '', label: 'Unassigned Teacher' },
+                                          ...teachers.map((t) => ({ value: t.id, label: t.fullName })),
+                                        ]}
+                                        searchPlaceholder="Assign teacher..."
+                                      />
+                                    </div>
+                                    {user.role === 'manager' && coordinators.length > 0 && (
+                                      <div className="w-full sm:w-48">
+                                        <SearchableSelect
+                                          value={st.assignedCoordinatorId || ''}
+                                          onChange={(val) =>
+                                            void handleAssignStudentTeacherOrCoord(st.id, {
+                                              assignedCoordinatorId: val,
+                                            })
+                                          }
+                                          options={[
+                                            { value: '', label: 'No Coordinator' },
+                                            ...coordinators.map((c) => ({ value: c.id, label: c.fullName })),
+                                          ]}
+                                          searchPlaceholder="Coordinator..."
+                                        />
+                                      </div>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
                                         void handleAssignStudentTeacherOrCoord(st.id, {
-                                          assignedCoordinatorId: val,
+                                          studentStatus: 'completed',
+                                          statusReason: 'Course completed successfully',
+                                          statusChangedAt: getLocalTodayIso(),
                                         })
                                       }
-                                      options={[
-                                        { value: '', label: 'No Coordinator' },
-                                        ...coordinators.map((c) => ({ value: c.id, label: c.fullName })),
-                                      ]}
-                                      searchPlaceholder="Coordinator..."
-                                    />
-                                  </div>
+                                      className="px-2.5 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg cursor-pointer"
+                                    >
+                                      Completed
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleAssignStudentTeacherOrCoord(st.id, {
+                                          studentStatus: 'left',
+                                          statusReason: 'Left live classes',
+                                          statusChangedAt: getLocalTodayIso(),
+                                        })
+                                      }
+                                      className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded-lg cursor-pointer"
+                                    >
+                                      Left
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleAssignStudentTeacherOrCoord(st.id, {
+                                        studentStatus: 'active',
+                                        statusReason: 'Re-activated in live classes',
+                                        statusChangedAt: getLocalTodayIso(),
+                                      })
+                                    }
+                                    className="px-3 py-1.5 text-xs font-semibold text-[var(--primary)] bg-[var(--primary-tint)] border border-[var(--primary)]/30 rounded-lg cursor-pointer"
+                                  >
+                                    Re-Activate Live
+                                  </button>
                                 )}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleAssignStudentTeacherOrCoord(st.id, {
-                                      studentStatus: 'completed',
-                                      statusReason: 'Course completed successfully',
-                                      statusChangedAt: getLocalTodayIso(),
-                                    })
-                                  }
-                                  className="px-2.5 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg cursor-pointer"
-                                >
-                                  Completed
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleAssignStudentTeacherOrCoord(st.id, {
-                                      studentStatus: 'left',
-                                      statusReason: 'Left live classes',
-                                      statusChangedAt: getLocalTodayIso(),
-                                    })
-                                  }
-                                  className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded-lg cursor-pointer"
-                                >
-                                  Left
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleAssignStudentTeacherOrCoord(st.id, {
-                                    studentStatus: 'active',
-                                    statusReason: 'Re-activated in live classes',
-                                    statusChangedAt: getLocalTodayIso(),
-                                  })
-                                }
-                                className="px-3 py-1.5 text-xs font-semibold text-[var(--primary)] bg-[var(--primary-tint)] border border-[var(--primary)]/30 rounded-lg cursor-pointer"
-                              >
-                                Re-Activate Live
-                              </button>
+                              </div>
                             )}
                           </div>
                         </div>
@@ -3355,10 +3980,10 @@ export default function StaffPortalPage({
 
             {/* CLASS SCHEDULES */}
             {activeTab === 'schedules' && perms.manage_schedules && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 <form
                   onSubmit={handleCreateSchedule}
-                  className="lg:col-span-5 rounded-2xl border border-[#C28E2B]/40 bg-white p-6 space-y-3"
+                  className="xl:col-span-5 rounded-2xl border border-[#C28E2B]/40 bg-white p-6 space-y-3"
                 >
                   <h2 className="text-lg font-bold text-[var(--foreground)]">Create Weekly Slot</h2>
                   <div>
@@ -3478,12 +4103,12 @@ export default function StaffPortalPage({
                   </button>
                 </form>
 
-                <div className="lg:col-span-7 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-4">
+                <div className="xl:col-span-7 rounded-2xl border border-[var(--border)] bg-white p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-lg font-bold text-[var(--foreground)]">
                       Active Class Timetables ({filteredSchedules.length})
                     </h2>
-                    <div className="relative w-56">
+                    <div className="relative w-full sm:w-56">
                       <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="search"
@@ -4195,9 +4820,9 @@ export default function StaffPortalPage({
                             return (
                               <div
                                 key={st.id}
-                                className="py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                                className="py-4 space-y-2.5"
                               >
-                                <div>
+                                <div className="min-w-0">
                                   <button
                                     type="button"
                                     onClick={() => setQuickStudentModal(st)}
@@ -4205,7 +4830,7 @@ export default function StaffPortalPage({
                                   >
                                     {st.fullName}
                                   </button>
-                                  <p className="text-xs text-[var(--muted-foreground)] tabular-nums">
+                                  <p className="text-xs text-[var(--muted-foreground)] tabular-nums break-words">
                                     {statusLabel === 'Off'
                                       ? `${curOpt.symbol}0 ${curOpt.code} · Off Month (0 classes attended)`
                                       : `${curOpt.symbol}${expectedLocal.toLocaleString()} ${curOpt.code} · ${st.tuitionPlanName || st.courseTitle || 'Monthly Tuition'} (${hrsInfo.attendedCount} classes · ${hrsInfo.attendedMinutes}m)`}
@@ -4218,7 +4843,7 @@ export default function StaffPortalPage({
                                       : statusLabel}
                                   </p>
                                 </div>
-                                <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2 pt-1">
                                   <span
                                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
                                       statusLabel === 'Paid'
@@ -4266,7 +4891,7 @@ export default function StaffPortalPage({
                                     </button>
                                   )}
                                   {perms.manage_fees && (
-                                    <div className="w-40">
+                                    <div className="w-full sm:w-44 sm:ml-auto">
                                       <SearchableSelect
                                         value={statusLabel}
                                         onChange={(val) =>
@@ -4328,7 +4953,7 @@ export default function StaffPortalPage({
                       </h2>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="relative w-48">
+                      <div className="relative w-full sm:w-48">
                         <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="search"
@@ -4341,7 +4966,7 @@ export default function StaffPortalPage({
                           className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-[var(--input)] bg-[var(--background)]"
                         />
                       </div>
-                      <div className="w-36">
+                      <div className="w-full sm:w-36">
                         <SearchableSelect
                           value={invoiceStatusFilter}
                           onChange={(v) => {
@@ -4406,37 +5031,39 @@ export default function StaffPortalPage({
                             return (
                               <div
                                 key={inv.id}
-                                className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                                className="py-4 space-y-2.5"
                               >
-                                <div>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-xs font-extrabold text-[#0070BA] font-mono">
-                                      {inv.invoiceNumber}
-                                    </span>
-                                    <span className="text-sm font-bold text-[var(--foreground)]">
-                                      {inv.studentName}
-                                    </span>
-                                    <span
-                                      className={`px-2 py-0.5 text-[11px] font-bold rounded ${
-                                        inv.status === 'Paid'
-                                          ? 'bg-emerald-50 text-emerald-700'
-                                          : inv.status === 'Overdue'
-                                            ? 'bg-red-50 text-red-700'
-                                            : 'bg-[#FFF5DF] text-[#8C6218]'
-                                      }`}
-                                    >
-                                      {inv.status}
-                                    </span>
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="text-xs font-extrabold text-[#0070BA] font-mono">
+                                        {inv.invoiceNumber}
+                                      </span>
+                                      <span className="text-sm font-bold text-[var(--foreground)] break-words">
+                                        {inv.studentName}
+                                      </span>
+                                      <span
+                                        className={`px-2 py-0.5 text-[11px] font-bold rounded ${
+                                          inv.status === 'Paid'
+                                            ? 'bg-emerald-50 text-emerald-700'
+                                            : inv.status === 'Overdue'
+                                              ? 'bg-red-50 text-red-700'
+                                              : 'bg-[#FFF5DF] text-[#8C6218]'
+                                        }`}
+                                      >
+                                        {inv.status}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-[var(--muted-foreground)] mt-0.5 break-words">
+                                      Bill To: {inv.recipientName} ({inv.recipientEmail}) · Period:{' '}
+                                      {inv.billingMonth} · Due: {inv.dueDate}
+                                    </p>
                                   </div>
-                                  <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
-                                    Bill To: {inv.recipientName} ({inv.recipientEmail}) · Period:{' '}
-                                    {inv.billingMonth} · Due: {inv.dueDate}
-                                  </p>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                  <span className="text-base font-extrabold text-[var(--primary)] tabular-nums mr-1">
+                                  <span className="text-base font-extrabold text-[var(--primary)] tabular-nums shrink-0">
                                     {primaryTotalLabel}
                                   </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 pt-1">
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -4585,9 +5212,9 @@ export default function StaffPortalPage({
                     {rows.map((r) => (
                       <div
                         key={r.teacher.id}
-                        className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                        className="py-4 space-y-2.5"
                       >
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm font-bold text-[var(--foreground)]">
                               {r.teacher.fullName}
@@ -4602,7 +5229,7 @@ export default function StaffPortalPage({
                               {r.status}
                             </span>
                           </div>
-                          <p className="text-xs text-[var(--muted-foreground)] tabular-nums">
+                          <p className="text-xs text-[var(--muted-foreground)] tabular-nums break-words">
                             {r.attendedSessions} sessions · {r.loggedHours} hrs @ Rs.{' '}
                             {r.ratePkr.toLocaleString()}/hr = Auto Rs.{' '}
                             {r.autoTotalPkr.toLocaleString()}
@@ -4612,7 +5239,7 @@ export default function StaffPortalPage({
                           </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
                           {perms.manage_salaries && (
                             <div className="flex items-center gap-1">
                               <input
@@ -4853,7 +5480,7 @@ export default function StaffPortalPage({
 
                   {/* Live Rooms Active Now */}
                   {liveRooms.length > 0 && (
-                    <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/40 p-5 space-y-3">
+                    <div id="staff-vc-live" className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/40 p-5 space-y-3 scroll-mt-16">
                       <button
                         type="button"
                         onClick={() =>
@@ -4917,7 +5544,7 @@ export default function StaffPortalPage({
 
                   {/* Meeting Link Generator (Collapsible) */}
                   {perms.view_virtual_classrooms && perms.create_meeting_links ? (
-                    <div className="rounded-2xl border border-[#C28E2B]/40 bg-white p-5 sm:p-6 space-y-4 shadow-xs">
+                    <div id="staff-vc-generator" className="rounded-2xl border border-[#C28E2B]/40 bg-white p-5 sm:p-6 space-y-4 shadow-xs scroll-mt-16">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <button
                           type="button"
@@ -5063,7 +5690,7 @@ export default function StaffPortalPage({
 
                   {/* Virtual Classes Monitor (Collapsible) */}
                   {(perms.view_classes_monitor || perms.monitor_attendance) && (
-                    <div className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4">
+                    <div id="staff-vc-monitor" className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4 scroll-mt-16">
                       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                         <button
                           type="button"
@@ -5093,7 +5720,7 @@ export default function StaffPortalPage({
                         </button>
 
                         {vcSectionsOpen.monitor && (
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
                             <button
                               type="button"
                               onClick={() => setMonitorDate(todayIso)}
@@ -5120,9 +5747,9 @@ export default function StaffPortalPage({
                               type="date"
                               value={monitorDate}
                               onChange={(e) => setMonitorDate(e.target.value)}
-                              className="px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--input)] bg-[var(--background)] tabular-nums"
+                              className="w-full sm:w-auto px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--input)] bg-[var(--background)] tabular-nums"
                             />
-                            <div className="w-44">
+                            <div className="w-full sm:w-44">
                               <SearchableSelect
                                 value={monitorTeacherFilter}
                                 onChange={setMonitorTeacherFilter}
@@ -5133,7 +5760,7 @@ export default function StaffPortalPage({
                                 ]}
                               />
                             </div>
-                            <div className="w-36">
+                            <div className="w-full sm:w-36">
                               <SearchableSelect
                                 value={monitorStatusFilter}
                                 onChange={(v) =>
@@ -5240,7 +5867,7 @@ export default function StaffPortalPage({
                                             · {tzConv.targetWeekdayShort}, {formatReadableDateLabel(tzConv.targetDateIso)}
                                           </span>
                                         </p>
-                                        <p className="text-[10px] text-[var(--muted-foreground)] truncate">
+                                        <p className="text-[10px] text-[var(--muted-foreground)] break-words">
                                           {teacherTz}
                                         </p>
                                       </div>
@@ -5255,7 +5882,7 @@ export default function StaffPortalPage({
                                             · {monitorWeekday}, {monitorDateLabel}
                                           </span>
                                         </p>
-                                        <p className="text-[10px] text-[var(--muted-foreground)] truncate">
+                                        <p className="text-[10px] text-[var(--muted-foreground)] break-words">
                                           {studentTz}
                                         </p>
                                       </div>
@@ -5312,7 +5939,7 @@ export default function StaffPortalPage({
 
                   {/* Teachers Personal Open Rooms (Collapsible) */}
                   {teachersWithOpenRooms.length > 0 && perms.view_virtual_classrooms && (
-                    <div className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4">
+                    <div id="staff-vc-teacherRooms" className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4 scroll-mt-16">
                       <button
                         type="button"
                         onClick={() =>
@@ -5352,7 +5979,7 @@ export default function StaffPortalPage({
                                   {t.fullName}
                                   {t.specialty ? ` · ${t.specialty}` : ''}
                                 </p>
-                                <p className="text-xs text-[var(--muted-foreground)] font-mono truncate">
+                                <p className="text-xs text-[var(--muted-foreground)] font-mono break-all">
                                   {buildShareableClassroomUrl(t.personalMeetingCode!)}
                                 </p>
                               </div>
@@ -5379,7 +6006,7 @@ export default function StaffPortalPage({
 
                   {/* Created Custom Rooms (Collapsible) */}
                   {virtualRooms.length > 0 && perms.view_virtual_classrooms && (
-                    <div className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4">
+                    <div id="staff-vc-customRooms" className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4 scroll-mt-16">
                       <button
                         type="button"
                         onClick={() =>
@@ -5444,7 +6071,7 @@ export default function StaffPortalPage({
 
                   {/* Student Permanent Links Directory (Collapsible) */}
                   {perms.view_virtual_classrooms && (
-                    <div className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4">
+                    <div id="staff-vc-studentLinks" className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 space-y-4 scroll-mt-16">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <button
                           type="button"
@@ -5503,7 +6130,7 @@ export default function StaffPortalPage({
                                       · {st.courseTitle || 'Quran Program'}
                                     </span>
                                   </p>
-                                  <p className="text-xs text-[var(--muted-foreground)] font-mono truncate">
+                                  <p className="text-xs text-[var(--muted-foreground)] font-mono break-all">
                                     {roomCode
                                       ? buildShareableClassroomUrl(roomCode)
                                       : 'Room pending'}
@@ -5533,21 +6160,20 @@ export default function StaffPortalPage({
                 </div>
               );
             })()}
-          </div>
-        </div>
+        </PortalWorkspaceLayout>
       </div>
 
       {/* Teacher 24-Hour Weekly Grid Modal */}
       {availabilityTeacher && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setAvailabilityTeacher(null);
           }}
         >
-          <div className="w-full max-w-5xl rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-4 my-auto">
+          <div className="w-full max-w-5xl rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-4 my-auto">
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
               <h3 className="text-lg font-bold text-[var(--primary)]">
                 24-Hour Weekly Availability · {availabilityTeacher.fullName}
@@ -5631,14 +6257,14 @@ export default function StaffPortalPage({
         const stInvoices = invoices.filter((i) => i.studentId === st.id);
         return (
           <div
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) setQuickStudentModal(null);
             }}
           >
-            <div className="w-full max-w-3xl rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-5 my-auto">
+            <div className="w-full max-w-3xl rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-5 my-auto">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#8C6218]">
@@ -5753,7 +6379,7 @@ export default function StaffPortalPage({
       {/* Generate Invoice Popup Modal */}
       {createInvoiceModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
@@ -5762,7 +6388,7 @@ export default function StaffPortalPage({
         >
           <form
             onSubmit={handleCreateInvoice}
-            className="w-full max-w-2xl rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-4 my-auto"
+            className="w-full max-w-2xl rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-4 my-auto"
           >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
               <h3 className="text-lg font-bold text-[#0070BA]">Generate PayPal Tuition Invoice</h3>
@@ -6322,7 +6948,7 @@ export default function StaffPortalPage({
       {/* Teacher PKR Salary Payout Modal */}
       {payoutModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
@@ -6331,7 +6957,7 @@ export default function StaffPortalPage({
         >
           <form
             onSubmit={handleSaveSalaryPayout}
-            className="w-full max-w-lg rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-4 my-auto"
+            className="w-full max-w-lg rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-4 my-auto"
           >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
               <h3 className="text-lg font-bold text-[var(--primary)]">
@@ -6454,7 +7080,7 @@ export default function StaffPortalPage({
       {/* Duty Reminder Modal */}
       {dutyReminderModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
@@ -6463,7 +7089,7 @@ export default function StaffPortalPage({
         >
           <form
             onSubmit={handleSendDutyReminder}
-            className="w-full max-w-lg rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-4 my-auto"
+            className="w-full max-w-lg rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-4 my-auto"
           >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
               <h3 className="text-lg font-bold text-[#8C6218]">
@@ -6531,7 +7157,7 @@ export default function StaffPortalPage({
       {/* Fee Reminder Modal */}
       {feeReminderModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
@@ -6540,7 +7166,7 @@ export default function StaffPortalPage({
         >
           <form
             onSubmit={handleSendFeeReminder}
-            className="w-full max-w-lg rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-4 my-auto"
+            className="w-full max-w-lg rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-4 my-auto"
           >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
               <h3 className="text-lg font-bold text-[var(--primary)]">
@@ -6622,7 +7248,7 @@ export default function StaffPortalPage({
       {/* Record Finance Transaction Modal */}
       {recordTxnModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
@@ -6631,7 +7257,7 @@ export default function StaffPortalPage({
         >
           <form
             onSubmit={handleRecordTransaction}
-            className="w-full max-w-lg rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-4 my-auto"
+            className="w-full max-w-lg rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-4 my-auto"
           >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
               <h3 className="text-lg font-bold text-[var(--primary)]">
@@ -6765,7 +7391,7 @@ export default function StaffPortalPage({
         const studentTz = lead.preferredTimezone || lead.regionOrCountry;
         return (
           <div
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
             role="dialog"
             aria-modal="true"
             onClick={(e) => {
@@ -6774,7 +7400,7 @@ export default function StaffPortalPage({
           >
             <form
               onSubmit={handleSaveLeadTrials}
-              className="w-full max-w-3xl rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-6 space-y-5 my-auto"
+              className="w-full max-w-3xl rounded-2xl bg-white border border-[var(--border)] shadow-2xl p-4 sm:p-6 space-y-5 my-auto"
             >
               <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
                 <div>

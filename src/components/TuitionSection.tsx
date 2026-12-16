@@ -259,7 +259,7 @@ export default function TuitionSection({
               </strong>{' '}
               Need a custom weekly schedule or enrolling multiple siblings? Mention it in your trial form.
             </span>
-            <span className="font-semibold text-[#8C6218] whitespace-nowrap">
+            <span className="font-semibold text-[#8C6218] sm:whitespace-nowrap">
               PayPal · Credit / Debit Cards · Bank Transfer
             </span>
           </div>

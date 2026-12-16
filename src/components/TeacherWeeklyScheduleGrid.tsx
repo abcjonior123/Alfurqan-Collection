@@ -362,15 +362,15 @@ export default function TeacherWeeklyScheduleGrid({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          <div className="relative w-full sm:w-64">
             <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={slotSearch}
               onChange={(e) => setSlotSearch(e.target.value)}
               placeholder="Search time (5:00 PM / 17:00), student, free..."
-              className="w-56 sm:w-64 rounded-xl border border-[var(--border)] bg-white pl-8 pr-7 py-2 text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
+              className="w-full rounded-xl border border-[var(--border)] bg-white pl-8 pr-7 py-2 text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
             />
             {slotSearch && (
               <button
@@ -505,7 +505,7 @@ export default function TeacherWeeklyScheduleGrid({
         <table className="w-full min-w-[780px] border-collapse text-xs">
           <thead>
             <tr className="bg-[var(--primary)] text-white">
-              <th className="sticky left-0 z-10 bg-[var(--primary)] px-3 py-3 text-left font-semibold w-24 border-r border-white/15">
+              <th className="sticky left-0 z-10 bg-[var(--primary)] px-2 sm:px-3 py-3 text-left font-semibold w-20 sm:w-24 border-r border-white/15">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-[#F5D68E]" aria-hidden="true" />
                   Hour
@@ -524,7 +524,7 @@ export default function TeacherWeeklyScheduleGrid({
           <tbody className="divide-y divide-[var(--border)]">
             {visibleHours.map((slot) => (
               <tr key={slot.key} className="hover:bg-[#FAF9F5]/60">
-                <td className="sticky left-0 z-10 bg-[#FAF9F5] px-3 py-2 font-semibold text-[var(--foreground)] border-r border-[var(--border)] tabular-nums whitespace-nowrap">
+                <td className="sticky left-0 z-10 bg-[#FAF9F5] px-2 sm:px-3 py-2 font-semibold text-[var(--foreground)] border-r border-[var(--border)] tabular-nums whitespace-nowrap">
                   <div>{slot.label}</div>
                   <div className="text-[10px] font-normal text-[var(--muted-foreground)]">
                     {slot.key}

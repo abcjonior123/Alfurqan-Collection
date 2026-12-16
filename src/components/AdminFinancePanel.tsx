@@ -391,9 +391,9 @@ export default function AdminFinancePanel({
             (code) => (
               <div
                 key={code}
-                className="rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 flex items-center justify-between gap-2"
+                className="rounded-xl border border-[var(--border)] bg-[var(--background)] px-2.5 sm:px-3 py-2 flex items-center justify-between gap-1.5 min-w-0"
               >
-                <span className="text-xs font-bold text-[var(--foreground)]">1 {code} =</span>
+                <span className="text-xs font-bold text-[var(--foreground)] whitespace-nowrap">1 {code} =</span>
                 <input
                   type="number"
                   min={1}
@@ -405,7 +405,7 @@ export default function AdminFinancePanel({
                       [code]: Number(e.target.value) || 1,
                     })
                   }
-                  className="w-20 px-2 py-1 text-xs font-bold text-right rounded-lg border border-[var(--input)] bg-white tabular-nums"
+                  className="w-16 sm:w-20 min-w-0 px-2 py-1 text-xs font-bold text-right rounded-lg border border-[var(--input)] bg-white tabular-nums"
                 />
               </div>
             )

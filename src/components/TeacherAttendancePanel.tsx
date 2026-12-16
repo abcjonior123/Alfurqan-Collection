@@ -1168,7 +1168,7 @@ export default function TeacherAttendancePanel({
                 <table className="w-full min-w-[900px] border-collapse text-xs text-left">
                   <thead>
                     <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[11px] font-bold text-[var(--muted-foreground)]">
-                      <th className="py-2.5 px-3 min-w-[180px] sticky left-0 bg-[var(--background)] z-10">
+                      <th className="py-2.5 px-2.5 sm:px-3 min-w-[125px] sm:min-w-[180px] sticky left-0 bg-[var(--background)] z-10 border-r border-[var(--border)]">
                         Teacher
                       </th>
                       {attendanceData.months.map((mk) => (
@@ -1182,7 +1182,7 @@ export default function TeacherAttendancePanel({
                   <tbody className="divide-y divide-[var(--border)]">
                     {filteredYearlyRows.map((row) => (
                       <tr key={row.teacherId} className="hover:bg-[#FAFCFB]">
-                        <td className="py-2.5 px-3 font-semibold text-[var(--foreground)] sticky left-0 bg-white z-10 border-r border-[var(--border)]">
+                        <td className="py-2.5 px-2.5 sm:px-3 font-semibold text-[var(--foreground)] sticky left-0 bg-white z-10 border-r border-[var(--border)] max-w-[135px] sm:max-w-[190px] break-words">
                           {row.teacherName}
                         </td>
                         {row.months.map((m) => (
@@ -1237,7 +1237,7 @@ export default function TeacherAttendancePanel({
                 <table className="w-full min-w-[850px] border-collapse text-xs text-left">
                   <thead>
                     <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[11px] font-bold text-[var(--muted-foreground)]">
-                      <th className="py-2.5 px-3 min-w-[180px] sticky left-0 bg-[var(--background)] z-10">
+                      <th className="py-2.5 px-2.5 sm:px-3 min-w-[125px] sm:min-w-[180px] sticky left-0 bg-[var(--background)] z-10 border-r border-[var(--border)]">
                         Teacher Name
                       </th>
                       {attendanceData.dateRange.map((dt) => (
@@ -1263,7 +1263,7 @@ export default function TeacherAttendancePanel({
                       );
                       return (
                         <tr key={row.teacherId} className="hover:bg-[#FAFCFB]">
-                          <td className="py-2.5 px-3 font-semibold text-[var(--foreground)] sticky left-0 bg-white z-10 border-r border-[var(--border)]">
+                          <td className="py-2.5 px-2.5 sm:px-3 font-semibold text-[var(--foreground)] sticky left-0 bg-white z-10 border-r border-[var(--border)] max-w-[135px] sm:max-w-[190px] break-words">
                             {row.teacherName}
                           </td>
                           {row.cells.map((cell) => {

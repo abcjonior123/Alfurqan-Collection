@@ -524,7 +524,7 @@ export default function AdminFeaturedTeachersPanel({
                       </div>
 
                       {/* Slot + Rate Summary Box */}
-                      <div className="rounded-xl border border-[#E6DFD0] bg-[#FAF7EF] px-4 py-3 text-xs space-y-1 shrink-0 min-w-[240px]">
+                      <div className="rounded-xl border border-[#E6DFD0] bg-[#FAF7EF] px-4 py-3 text-xs space-y-1 shrink-0 w-full lg:w-auto lg:min-w-[240px]">
                         <p className="font-bold text-[#0B3B2E] tabular-nums">
                           {formatSimplePrice(lead.hourlyRateQuoted, lead.currencyCode)}/hr ·{' '}
                           {lead.weeklyHours} hrs/week
@@ -1477,14 +1477,14 @@ export default function AdminFeaturedTeachersPanel({
       {/* SYNC & CONVERT TO PEOPLE DIRECTORY MODAL */}
       {convertModalLead && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label="Sync Trial Lead to People Directory"
         >
           <form
             onSubmit={handleConfirmConvertLead}
-            className="w-full max-w-lg rounded-3xl border border-[#C28E2B] bg-white p-6 sm:p-7 space-y-5 shadow-2xl"
+            className="w-full max-w-lg my-auto rounded-3xl border border-[#C28E2B] bg-white p-5 sm:p-7 space-y-5 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
               <div>

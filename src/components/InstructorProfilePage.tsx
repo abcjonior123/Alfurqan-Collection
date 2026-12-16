@@ -180,7 +180,7 @@ export default function InstructorProfilePage({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {isModal && onCloseModal ? (
             <div
-              className={`sticky -top-7 sm:-top-10 z-20 pb-3 pt-2 mb-6 border-b border-current/15 flex items-center justify-between gap-3 backdrop-blur-md ${
+              className={`sticky top-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pb-3 pt-2 mb-6 border-b border-current/15 flex items-center justify-between gap-3 backdrop-blur-md ${
                 teacher.isFounder ? 'bg-[#08261E]/95' : 'bg-white/95'
               }`}
             >
